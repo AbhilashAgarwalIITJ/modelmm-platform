@@ -1,0 +1,9 @@
+{
+  "name": "policy-lookup",
+  "inputs": {"question": "text"},
+  "nodes": [
+    {"id": "lookup", "tool": "retrieve", "args": {"question": {"$ref": "input.question"}}},
+    {"id": "response", "tool": "answer", "after": ["lookup"],
+     "when": {"$ref": "lookup.found"}, "args": {"documents": {"$ref": "lookup.documents"}}}
+  ]
+}
