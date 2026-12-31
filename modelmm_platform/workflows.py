@@ -1,10 +1,9 @@
 """Small, interchangeable reference workflows and registered application tools."""
 import ast
-import json
-import os
 from pathlib import Path
-import tempfile
 
+from . import screening, screening_example
+from .artifacts import publish
 from .engine import Tool
 from .knowledge import Document, Knowledge, SqliteKnowledge
 
@@ -14,7 +13,8 @@ KNOWLEDGE_DOCS = (
     Document("P-03", "Sealed evaluation families must be isolated from training and development inputs."),
 )
 DEFAULTS = {"knowledge": {"question": "How do I request dataset access?"},
-            "review": {"source": "def total(items=[]):\n    return sum(items)\n"}}
+            "review": {"source": "def total(items=[]):\n    return sum(items)\n"},
+            **{name: {"project": name} for name in screening_example.PROJECTS}}
 def ref(name):
     return {"$ref": name}
 
@@ -38,15 +38,25 @@ TEMPLATES = {
              "args": {"findings": ref("summarize.findings")}},
         ],
     },
+    # Both exercises run one graph. Their evidence selects a different branch.
+    **dict.fromkeys(screening_example.PROJECTS, screening.GRAPH),
 }
 
 
-def tool_registry(root, knowledge: Knowledge | None = None):
+def screening_ledger(root):
+    return screening.Ledger(Path(root) / "screening.sqlite")
+
+
+def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, evaluator_version="1"):
     directory = Path(root)
     directory.mkdir(parents=True, exist_ok=True)
     if knowledge is None:
         knowledge = SqliteKnowledge(directory / "knowledge.sqlite")
         knowledge.replace("example", KNOWLEDGE_DOCS)
+
+    ledger = screening_ledger(directory)
+    checkpoints = directory / "checkpoints"
+    screening_example.seed(ledger, checkpoints)
 
     def retrieve(args, _request):
         docs = knowledge.search("example", args["question"])
@@ -85,19 +95,7 @@ def tool_registry(root, knowledge: Knowledge | None = None):
         return {"findings": findings, "has_findings": bool(findings)}
 
     def save(args, request):
-        name = f"review-{request.key}.json"
-        destination = directory / name
-        data = json.dumps(args, indent=2, ensure_ascii=False)
-        with tempfile.NamedTemporaryFile(mode="w", dir=directory, encoding="utf-8") as temp:
-            temp.write(data)
-            temp.flush()
-            os.fsync(temp.fileno())
-            try:
-                os.link(temp.name, destination)
-            except FileExistsError:
-                if destination.read_text(encoding="utf-8") != data:
-                    raise ValueError("Idempotency key refers to a different artifact")
-        return {"artifact": name}
+        return {"artifact": publish(directory, f"review-{request.key}.json", args)}
 
     return {
         "retrieve": Tool("1", {"question": "text"}, {"documents": "array", "found": "boolean"}, retrieve),
@@ -107,4 +105,5 @@ def tool_registry(root, knowledge: Knowledge | None = None):
         "summary": Tool("1", {"syntax": "array", "style": "array"},
                         {"findings": "array", "has_findings": "boolean"}, summary),
         "save": Tool("1", {"findings": "array"}, {"artifact": "text"}, save, effect="write"),
+        **screening.tools(directory, ledger, evaluator or screening_example.evaluator(checkpoints), evaluator_version),
     }

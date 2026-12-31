@@ -174,7 +174,7 @@ class EngineTests(unittest.TestCase):
                 return json.load(response)
 
         listing = call("templates", "reader-x")
-        self.assertEqual(set(listing["lessons"]), {"knowledge", "review"})
+        self.assertEqual(set(listing["lessons"]), set(TEMPLATES))
         with self.assertRaises(HTTPError) as error:
             call("runs", "reader-x", {"template": "review", "input": DEFAULTS["review"]})
         self.assertEqual(error.exception.code, 403)

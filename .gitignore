@@ -12,6 +12,7 @@ learn-evals/
 learn-cpu/
 
 workbench-data/
+screening-demo/
 *.egg-info/
 build/
 dist/
