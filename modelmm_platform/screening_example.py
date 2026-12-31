@@ -26,17 +26,20 @@ def development():
     return reference.corpus(("development",))["development"]
 
 
+def scenario(store, selected):
+    ids = {name: reference.artifact(store, weights) for name, weights in checkpoints().items()}
+    return {"baseline": ids["baseline"], "checkpoints": [{"name": name, "id": ids[name]} for name in selected],
+            "families": sorted({row["family"] for row in development()}),
+            "min_families": 5, "min_gain": 0.10, "max_retention_drop": 0.02, "max_latency_ratio": 10.0,
+            "target_quality": 0.9, "weights": {}, "budget": 24, "training_slots": 1,
+            "costs": {"checkpoint": 1, "train": 3}}
+
+
 def seed(ledger, store):
     """Create the bundled projects once without resetting revisions or spending."""
     def build(selected):
         store.mkdir(exist_ok=True)
-        ids = {name: reference.artifact(store, weights) for name, weights in checkpoints().items()}
-        return {"baseline": ids["baseline"],
-                "checkpoints": [{"name": name, "id": ids[name]} for name in selected],
-                "families": sorted({row["family"] for row in development()}),
-                "min_families": 5, "min_gain": 0.10, "max_retention_drop": 0.02, "max_latency_ratio": 10.0,
-                "target_quality": 0.9, "weights": {}, "budget": 24, "training_slots": 1,
-                "costs": {"checkpoint": 1, "train": 3}}
+        return scenario(store, selected)
 
     for project, selected in PROJECTS.items():
         ledger.seed(project, lambda: build(selected), "example", "Generated ticket-routing exercise")
