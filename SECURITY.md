@@ -4,6 +4,7 @@
 
 | Risk | Enforced in the reference | Deployment responsibility |
 | --- | --- | --- |
+| Fabricated or ungrounded answers | A deterministic check measures how much of an answer is supported by its cited evidence. A judge is calibrated against labels before it is trusted. | Word overlap misses paraphrase and subtle fabrication. Keep a human reviewer for consequential answers. |
 | Untrusted source text or tool responses | Knowledge is extracted with citations. Reference code is parsed and never run. Registry and typed results bound the tool interface. Optional fine-tuning advice cannot authorize an effect. | Permit only approved connectors. Scope input context and limit egress. Prove adversarial cases against the actual tools and models. |
 | Prompt injection through agent tool results | Agents can hold only registered read tools. Unknown tools and invalid arguments are refused. Saving an answer needs a separate approval. A test runs a model that obeys an injected document. | An injected document can still distort an answer. Review evidence, limit which data tools return and test your own model. |
 | Data sent to model providers | Offline by default. Keys are read from the environment and are left out of results. Tool results are redacted for common identifiers before the model sees them, and memory is redacted on write. | The question and tool results go to each configured endpoint, including fallbacks. Approve every provider for that data. Redaction is pattern-based and misses names and paraphrases. Review which data each tool returns. |

@@ -34,6 +34,7 @@ flowchart TD
 | Checkpoint screening | [screening.py](modelmm_platform/screening.py), [screening_example.py](modelmm_platform/screening_example.py) | Versioned development-only scenario, cost reservations, shared-family comparison, decision policy and two generated exercises |
 | Fine-tuning lifecycle | [lifecycle.py](modelmm_platform/lifecycle.py) | Screening, data checks, recipe choice, training, development, one sealed evaluation and release review under one budget |
 | Dataset checks | [dataset.py](modelmm_platform/dataset.py) | Target validation, near-copy search, development leakage, behavior coverage and reviewed cleaning |
+| Judging and grounding | [judge.py](modelmm_platform/judge.py) | Grounding of an answer in cited evidence, judge calibration against labels, threshold selection and disagreement reporting |
 | Multi-agent team | [team.py](modelmm_platform/team.py) | Trigger-based specialist selection, parallel scoped investigation, and a verdict that preserves disagreement |
 | Agent loop | [agent.py](modelmm_platform/agent.py), [agent_example.py](modelmm_platform/agent_example.py) | Model-chosen read tools, argument checks, evidence ids, limits and named stop reasons |
 | Memory and retrieval | [memory.py](modelmm_platform/memory.py), [redaction.py](modelmm_platform/redaction.py) | Namespaced working, episodic and semantic memory, overlap-and-recency recall, consolidation, bounded compression and identifier redaction |
