@@ -56,4 +56,18 @@ LESSONS = {
         "exercise": "Find the excluded checkpoint, name its failed gates and work out the measured gap from the eligible evidence.",
         "source": "modelmm_platform/screening.py",
     },
+    "agent": {
+        "title": "Bounded tool-calling agent",
+        "concept": "Reason and act loop, model routing, fallback, budgets and grounded termination",
+        "why": "Let a model choose the next lookup when the path depends on what earlier lookups return.",
+        "when": "Use for open questions over several read tools where a fixed graph would need many branches.",
+        "avoid": "If the steps are known in advance, a workflow is cheaper, faster and easier to test.",
+        "io": "Input is a question, a token budget and an outage drill switch. Output is a cited answer or a named stop reason.",
+        "failure": "Set simulate_outage to true and watch the fallback to the second model. Then set token_budget to 500 and see budget_exhausted.",
+        "production": "The bundled models are rule-based stand-ins with example prices. Configure real models, evaluate them on your own questions and review which data they receive.",
+        "question": "How do you stop an agent from looping, overspending or acting on injected instructions?",
+        "answer": "Keep limits, the tool allowlist and termination in code. Give the agent read tools only, and put each effect in a separate step that a person approves.",
+        "exercise": "Register a third read tool, add a question that needs it to agent_eval.py and compare the tool calls.",
+        "source": "modelmm_platform/agent.py",
+    },
 }
