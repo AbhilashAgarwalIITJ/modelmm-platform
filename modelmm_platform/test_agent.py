@@ -153,8 +153,20 @@ class LoopTests(unittest.TestCase):
         result = self.run_agent(chosen)
         self.assertEqual(self.outcomes(result), ["tool_error", "succeeded", "accepted"])
         self.assertNotIn("secret path", json.dumps([result, chosen.backend.inputs]))
-        self.assertTrue(result["evidence"][0]["result"]["truncated"])
-        self.assertLess(len(json.dumps(result["evidence"])), 4500)
+        shown = json.loads(chosen.backend.inputs[2][-1]["content"])["result"]
+        self.assertTrue(shown["truncated"])  # The model sees a bounded copy.
+        self.assertEqual(len(result["evidence"][0]["result"]["value"]), 9000)  # Evidence keeps the whole result.
+
+    def test_personal_data_is_redacted_before_the_model(self):
+        def lookup(args, _request):
+            return {"value": "contact a@b.com"}
+        tool = AgentTool(engine.Tool("1", {"key": "text"}, {"value": "text"}, lookup), "Look up")
+        chosen = model("m", [Call("lookup", {"key": "x"})], [finish()])
+        agent = Agent([chosen], {"lookup": tool})
+        result = agent.run("Question?", REQUEST)
+        self.assertEqual(result["evidence"][0]["result"]["value"], "contact a@b.com")
+        self.assertIn("[email]", json.dumps(chosen.backend.inputs))
+        self.assertNotIn("a@b.com", json.dumps(chosen.backend.inputs))
 
     def test_write_tools_are_refused_and_version_pins_configuration(self):
         with self.assertRaisesRegex(ValueError, "read tools"):
@@ -182,10 +194,11 @@ class WorkflowTests(unittest.TestCase):
         run, (work, save) = self.start(registry)
         self.assertIn("24 units", work["result"]["answer"])
         self.assertIn("read-only access", work["result"]["answer"])
+        self.assertIn("onboarding", work["result"]["answer"])
         self.assertEqual([call["tool"] for step in work["result"]["steps"] for call in step["calls"]],
-                         ["inspect_project", "search_policy", "finish"])
+                         ["inspect_project", "recall_memory", "search_policy", "finish"])
         self.assertEqual(save["status"], "await_review")
-        self.assertEqual(len(save["request_preview"]["evidence"]), 2)
+        self.assertEqual(len(save["request_preview"]["evidence"]), 3)
         self.assertEqual(list((self.root / "a").glob("answer-*.json")), [])
         engine.review(self.path, run, "save-answer", True, "Checked evidence", expected=save["request_digest"])
         engine.drain(self.path, run, registry)

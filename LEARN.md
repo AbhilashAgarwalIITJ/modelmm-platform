@@ -39,6 +39,10 @@ Run the `agent` template in the [workbench](PLATFORM.md#quick-start). Open `inve
 
 Run `dataset` first and explain why its result is not ready. Then run `finetune` and approve each step after reading its request. Find the measured gap, the chosen recipe, the development diagnosis and the sealed interval. Start a second run on the same project and explain where it stops.
 
+## Lab 7 · Memory and redaction
+
+Run `agent` and open the evidence for a tool call that returns an email. Compare the stored evidence, which keeps the original, with what the model was sent, which is redacted. Notice the `recall_memory` call that brings back an earlier onboarding note. Then read `memory.py` and explain how recall balances term overlap against recency.
+
 ## Architecture map
 
 | Concept | What to inspect |
