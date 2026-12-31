@@ -1,4 +1,5 @@
 """Optional, bounded LLM advice for each agent."""
+from http.client import HTTPException
 import json
 import os
 import urllib.error
@@ -32,6 +33,25 @@ class ChatProvider:
         return cls(os.environ["MODELMM_LLM_URL"], os.environ["MODELMM_LLM_MODEL"],
                    os.environ.get("MODELMM_LLM_KEY"))
 
+    def post(self, payload, timeout):
+        """Send one bounded chat request and return the decoded JSON object."""
+        headers = {"Content-Type": "application/json"}
+        if self.key:
+            headers["Authorization"] = "Bearer " + self.key
+        request = urllib.request.Request(
+            self.url, json.dumps({"model": self.model, **payload}).encode(), headers)
+        try:
+            with self.opener.open(request, timeout=timeout) as response:
+                body = response.read(65537)
+            if len(body) > 65536:
+                raise ValueError("Oversized response")
+            result = json.loads(body)
+            if not isinstance(result, dict):
+                raise ValueError("Expected a JSON object")
+            return result
+        except (OSError, HTTPException, ValueError) as exc:
+            raise ProviderError("The configured model did not return a usable response") from exc
+
     def advise(self, role, remit, facts):
         messages = [
             {"role": "system", "content":
@@ -40,20 +60,10 @@ class ChatProvider:
              "Use hold if material evidence is missing. Never approve, execute or change the action."},
             {"role": "user", "content": json.dumps(facts, allow_nan=False)},
         ]
-        headers = {"Content-Type": "application/json"}
-        if self.key:
-            headers["Authorization"] = "Bearer " + self.key
-        request = urllib.request.Request(self.url, json.dumps({
-            "model": self.model, "messages": messages, "max_tokens": 220
-        }).encode(), headers)
+        body = self.post({"messages": messages, "max_tokens": 220}, 20)
         try:
-            with self.opener.open(request, timeout=20) as response:
-                body = response.read(65537)
-            if len(body) > 65536:
-                raise ValueError("Oversized response")
-            reply = json.loads(body)["choices"][0]["message"]["content"]
-            answer = json.loads(reply)
-        except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError) as exc:
+            answer = json.loads(body["choices"][0]["message"]["content"])
+        except (ValueError, TypeError, KeyError, IndexError) as exc:
             raise ProviderError("The configured planner did not return usable advice") from exc
         return validate_advice(answer)
 

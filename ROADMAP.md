@@ -6,10 +6,29 @@
 | 2 · Target | Document researched trade-offs and decisions in [RESEARCH.md](RESEARCH.md). Freeze an independently testable local scope. | Implemented |
 | 3 · Core | Typed tools, declarative dependency graph, persistent runs, approval, retry, cancellation, audit and recovery. | Implemented and tested locally |
 | 4 · Examples | Preserve real CPU and synthetic fine-tuning. Exercise new core with knowledge and review flows. | Two new domains verified. Checkpoint screening, the first flagship stage, now runs on the engine. |
-| 5 · Learning | Side-by-side concept and run views, graph, inspectable outputs, interview prompts and exercises. | Four live workbench labs plus existing fine-tuning labs |
+| 5 · Learning | Side-by-side concept and run views, graph, inspectable outputs, interview prompts and exercises. | Five live workbench labs plus existing fine-tuning labs |
 | 6 · Hardening | Token-scoped REST, local trace export, namespace isolation and concurrent claims. Docker template and production boundary docs. | Tested locally. Docker and hosted deployment unqualified. |
 | 7 · Review | Assess architecture, learning, adoption and security against the release scope. | See review below |
 | 8 · Checkpoint screening | Compare existing checkpoints on shared development families before proposing training. Record evidence, resource estimate and reason. | Implemented and tested locally on generated data. See below. |
+| 9 · Agent loop | Model-chosen read tools with routing, fallback, token and cost budgets, grounded termination and an evaluation set. | Implemented and tested offline with scripted models and a local HTTP endpoint. No live model qualified. |
+
+## Agent loop increment
+
+**Verified locally with automated tests**
+
+- The next tool call depends on earlier results. Unknown tools, invalid arguments and missing citations are returned as errors that the model can correct.
+- Routing respects context size, cost and quality. Outages and repeated mistakes move the run to another model.
+- Token and cost budgets stop a run before a request that could exceed them. Repeated calls, step count and time are also bounded.
+- A model that obeys an injected document cannot reach a write tool. Saving an answer needs approval.
+- The chat completions adapter works against a local test server, including malformed responses.
+
+**Remaining**
+
+- No live model has been tested. The offline stand-ins are rules, and their evaluation scores check only the harness.
+- Citations are checked for existence, not for support. There is no calibrated judge.
+- There is no context compression, long-term memory, delegation between agents, streaming or response cache.
+- The fine-tuning specialists still use their fixed roles and do not run on this loop.
+- One investigation is one workflow step, so it cannot resume midway.
 
 ## Checkpoint screening increment
 
@@ -36,7 +55,7 @@
 2. Integrate an externally isolated trainer with explicit scoped credentials and cancel/reconcile operations. Add public or generated coverage and leakage fixtures and validate a real LoRA run.
 3. Qualify enterprise authentication, protected artifact storage and tenant policies, distributed orchestration and OpenTelemetry collection. Fail load and recovery tests before enabling real workloads.
 4. Extend the tested local MCP example to remote transport only after selecting an interoperability target and identity model. Keep discovery and authorization separate.
-5. Add hybrid retrieval, provider routing and token budgets, calibrated judge comparisons and online telemetry when representative data and provider measurements are available.
+5. Qualify the agent loop on live models. Add hybrid retrieval, context compression, calibrated judge comparisons and online telemetry when representative data and provider measurements are available.
 6. Maintain third-party attribution and dependency inventories for the owner-approved Apache 2.0 release.
 
 ## Release review
@@ -44,6 +63,6 @@
 | Perspective | Evidence and remaining gaps |
 | --- | --- |
 | Architecture | A pluggable graph is exercised by two domains and by checkpoint screening. It deliberately leaves the training, sealed evaluation and release invariants in their existing runtime until an equivalence suite exists. |
-| Learner | Live examples surface a cited answer, intentional abstention, an approval-gated export, and two screening decisions with failure exercises. Later lessons should add model routing and larger failure scenarios as they become runnable. |
+| Learner | Live examples surface a cited answer, intentional abstention, an approval-gated export, and two screening decisions with failure exercises. A bounded agent lesson covers routing, fallback and budgets. Later lessons should add memory and larger failure scenarios as they become runnable. |
 | Startup | A packaged CLI, API, adapter contracts and deployment files are available. Run the local CPU example before budgeting accelerator work. Distributed execution and live provider isolation need an adoption pilot. |
 | Enterprise security | Auth roles, stale review rejection, namespace retrieval, double-claim prevention and trace minimization have tests. Workspace tokens are shared role identities. SSO, authorization per project and network isolation require enterprise infrastructure. |
