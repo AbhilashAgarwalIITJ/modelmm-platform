@@ -2,7 +2,7 @@
 import ast
 from pathlib import Path
 
-from . import agent_example, screening, screening_example
+from . import agent_example, dataset, screening, screening_example
 from .artifacts import publish
 from .engine import Tool
 from .knowledge import Document, Knowledge, SqliteKnowledge
@@ -15,7 +15,7 @@ KNOWLEDGE_DOCS = (
 DEFAULTS = {"knowledge": {"question": "How do I request dataset access?"},
             "review": {"source": "def total(items=[]):\n    return sum(items)\n"},
             **{name: {"project": name} for name in screening_example.PROJECTS},
-            "agent": agent_example.INPUT}
+            "agent": agent_example.INPUT, "dataset": {"dataset": "tickets-flawed"}}
 def ref(name):
     return {"$ref": name}
 
@@ -42,6 +42,7 @@ TEMPLATES = {
     # Both exercises run one graph. Their evidence selects a different branch.
     **dict.fromkeys(screening_example.PROJECTS, screening.GRAPH),
     "agent": agent_example.GRAPH,
+    "dataset": dataset.GRAPH,
 }
 
 
@@ -50,7 +51,7 @@ def screening_ledger(root):
 
 
 def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, evaluator_version="1",
-                  models=None):
+                  models=None, datasets=None, dataset_version="1"):
     directory = Path(root)
     directory.mkdir(parents=True, exist_ok=True)
     if knowledge is None:
@@ -111,4 +112,5 @@ def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, eval
         "save": Tool("1", {"findings": "array"}, {"artifact": "text"}, save, effect="write"),
         **screening.tools(directory, ledger, evaluator or screening_example.evaluator(checkpoints), evaluator_version),
         **agent_example.tools(directory, agent_example.advisor(ledger, lookup, models)),
+        **dataset.tools(directory, datasets or dataset.example, dataset_version),
     }
