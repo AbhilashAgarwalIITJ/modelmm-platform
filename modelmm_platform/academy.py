@@ -68,6 +68,7 @@ LESSONS = {
         "question": "How do you stop an agent from looping, overspending or acting on injected instructions?",
         "answer": "Keep limits, the tool allowlist and termination in code. Give the agent read tools only, and put each effect in a separate step that a person approves.",
         "exercise": "Register a third read tool, add a question that needs it to agent_eval.py and compare the tool calls.",
+        "memory": "Tool results are redacted before the model sees them, and the advisor can recall earlier notes.",
         "source": "modelmm_platform/agent.py",
     },
     "dataset": {

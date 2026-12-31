@@ -11,6 +11,7 @@ from .agent import Agent, AgentTool
 from .artifacts import publish
 from .engine import Tool
 from .models import Call, Model, Reply, estimate_tokens
+from .memory import Memory, compress
 from .providers import ProviderError
 
 
@@ -32,6 +33,8 @@ class StandIn:
         project = re.search(r"\bscreen-[a-z-]+", question)
         if project and "inspect_project" not in called:
             return Call("inspect_project", {"project": project[0]})
+        if "recall_memory" not in called and re.search(r"earlier|before|last time|previous|decide", question, re.I):
+            return Call("recall_memory", {"query": question})
         if "search_policy" not in called and re.search(r"access|polic|review|sealed|request", question, re.I):
             return Call("search_policy", {"question": question})
         notes, sources = [], []
@@ -44,6 +47,9 @@ class StandIn:
                 sources.append(identity)
             elif result.get("found"):
                 notes.append(" ".join(item["text"] for item in result["documents"]))
+                sources.append(identity)
+            elif result.get("notes"):
+                notes.append(result["context"])
                 sources.append(identity)
         return Call("finish", {"answer": " ".join(notes) or "The available tools returned no relevant evidence.",
                                "sources": sources, "answered": bool(sources)})
@@ -62,7 +68,7 @@ def ref(name):
     return {"$ref": name}
 
 
-INPUT = {"question": "Can screen-gap afford a training run, and how do I request dataset access?",
+INPUT = {"question": "Can screen-gap afford a training run, how do I request dataset access, and what did we decide earlier about onboarding?",
          "token_budget": 12000, "simulate_outage": False}
 GRAPH = {
     "name": "project-advisor",
@@ -78,7 +84,7 @@ GRAPH = {
 }
 
 
-def advisor(ledger, retrieve, models=None):
+def advisor(ledger, retrieve, memory, namespace="advisor", models=None):
     """Build the advisor. Its tools expose budget facts only, never family names or artifacts."""
     def inspect(args, _request):
         report = ledger.report(args["project"])
@@ -86,8 +92,15 @@ def advisor(ledger, retrieve, models=None):
         return {"project": args["project"], "revision": report["revision"],
                 **{key: budget[key] for key in ("budget", "remaining", "training_cost", "training_slots")}}
 
+    def recall(args, _request):
+        packed = compress(memory.recall(namespace, args["query"], limit=5))
+        return {"context": packed["context"], "sources": packed["sources"], "notes": packed["notes"]}
+
     return Agent(models or STAND_INS, {
         "search_policy": AgentTool(retrieve, "Search the policy documents for access, review and data rules."),
+        "recall_memory": AgentTool(Tool("1", {"query": "text"}, {
+            "context": "text", "sources": "array", "notes": "integer"}, recall),
+            "Recall earlier notes saved for this workspace."),
         "inspect_project": AgentTool(Tool("1", {"project": "text"}, {
             "project": "text", "revision": "integer", "budget": "integer", "remaining": "integer",
             "training_cost": "integer", "training_slots": "integer"}, inspect),

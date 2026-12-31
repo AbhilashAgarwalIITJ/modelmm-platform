@@ -11,6 +11,7 @@ import time
 
 import modelmm as core
 
+from .redaction import scrub
 from .engine import Tool, checked
 from .models import estimate_tokens, route
 from .providers import ProviderError
@@ -141,11 +142,16 @@ class Session:
             return {"error": f"The tool failed: {type(exc).__name__}"}, "tool_error", False
         identity = f"E{len(self.evidence) + 1}"
         self.seen[key] = identity
-        text = core.encode(result)
-        if len(text) > self.agent.limits.observation:
-            result = {"truncated": True, "text": text[:self.agent.limits.observation]}
+        # Evidence keeps the real result for the reviewer. The model sees a redacted, bounded copy.
         self.evidence.append({"id": identity, "tool": name, "arguments": arguments, "result": result})
-        return {"evidence": identity, "result": result}, "succeeded", False
+        shown, redactions = scrub(result)
+        text = core.encode(shown)
+        if len(text) > self.agent.limits.observation:
+            shown = {"truncated": True, "text": text[:self.agent.limits.observation]}
+        observation = {"evidence": identity, "result": shown}
+        if redactions:
+            observation["redacted"] = redactions
+        return observation, "succeeded", False
 
     def result(self, status, answer=None):
         answer = answer or {"answer": "", "sources": [], "answered": False}

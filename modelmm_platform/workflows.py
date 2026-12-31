@@ -60,6 +60,10 @@ def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, eval
         knowledge = SqliteKnowledge(directory / "knowledge.sqlite")
         knowledge.replace("example", KNOWLEDGE_DOCS)
 
+    from .memory import Memory
+    memory = Memory(directory / "memory.sqlite")
+    if not memory.recall("advisor", "onboarding", limit=1):
+        memory.write("advisor", "semantic", "Earlier onboarding decision: screening runs before any training is proposed.", ["onboarding"])
     ledger = screening_ledger(directory)
     checkpoints = directory / "checkpoints"
     screening_example.seed(ledger, checkpoints)
@@ -116,6 +120,6 @@ def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, eval
         "save": Tool("1", {"findings": "array"}, {"artifact": "text"}, save, effect="write"),
         **screening.tools(directory, ledger, evaluator, evaluator_version),
         **lifecycle.tools(directory, ledger, evaluator, lab or lifecycle.example_lab(checkpoints), evaluator_version),
-        **agent_example.tools(directory, agent_example.advisor(ledger, lookup, models)),
+        **agent_example.tools(directory, agent_example.advisor(ledger, lookup, memory, models=models)),
         **dataset.tools(directory, datasets or dataset.example, dataset_version),
     }
