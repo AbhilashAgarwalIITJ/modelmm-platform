@@ -1,5 +1,19 @@
 # ModelMM
 
+**A reference platform for building and learning human-governed agentic workflows.** The flagship application is LLM fine-tuning and release evaluation. Two additional reference workflows show how to reuse the generic engine for knowledge retrieval and supervised code review.
+
+| Start here | Run or read |
+| --- | --- |
+| Explore concepts beside a live execution trace | [Architecture Workbench](PLATFORM.md) |
+| Connect your own tools or define a graph | [Developer and adoption guide](PLATFORM.md#use-it-in-a-product) |
+| Try the fine-tuning lifecycle | [Fine-tuning and evaluation guide](MULTI_AGENT.md) |
+| Prepare for a senior architecture interview | [Interview handbook](INTERVIEW.md) |
+| Verify which capabilities are tested | [Coverage matrix](COVERAGE.md) and [Research and decisions](RESEARCH.md) |
+| Review deployment and security limits | [Security and deployment](SECURITY.md) |
+| Build or contribute | [Backlog and progress](ROADMAP.md) and [Contributing](CONTRIBUTING.md) |
+
+ModelMM is published under [Apache 2.0](LICENSE). [NOTICE](NOTICE) records attribution.
+
 ModelMM runs a human-governed agentic workflow for LLM fine-tuning and model improvement. It tracks what changed, which evidence supports the next action, how much budget has been reserved, and whether a candidate has cleared the configured evaluation gates.
 
 The local workflow can start with an existing candidate or run through dataset generation, validation and training. It compares a candidate with the baseline on development families before proposing one evaluation on sealed families. Every tool invocation requires a human approval. After each invocation the next proposal reflects the latest results and the remaining budget.

@@ -10,3 +10,8 @@ benchmark-output/
 learn-agent/
 learn-evals/
 learn-cpu/
+
+workbench-data/
+*.egg-info/
+build/
+dist/
