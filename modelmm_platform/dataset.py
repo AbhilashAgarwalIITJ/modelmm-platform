@@ -111,6 +111,36 @@ def assess(removed, conflicts, gaps, remaining):
             ("Ready for training review." if not blockers else "Not ready: " + "; ".join(blockers) + ".")}
 
 
+def clean(data, invalid, repeats, conflicts, leaked, minimum):
+    """Decide which rows to remove, then assess what is left."""
+    reasons = {row: "invalid target" for row in invalid}
+    for item in leaked:
+        reasons.setdefault(item["row"], f"{item['kind']} overlap with development")
+    gone, promoted = set(reasons), {}
+    for item in repeats:
+        original = item["copy_of"]
+        if item["row"] in gone:
+            continue
+        if original in gone and original not in promoted:
+            promoted[original] = item["row"]  # The first copy replaces a removed original.
+        else:
+            reasons[item["row"]] = f"copy of {promoted.get(original, original)}"
+    kept = [row for row in data["train"] if row["id"] not in reasons]
+    conflicts = [item for item in conflicts if not set(item["rows"]) & reasons.keys()]
+    gaps = coverage(kept, data["development"], minimum)
+    return {"rows": kept, "remove": [{"row": row, "reason": reason} for row, reason in sorted(reasons.items())],
+            "assessment": {**assess(reasons, conflicts, gaps, len(kept)), "coverage_gaps": gaps,
+                           "conflicts": conflicts}}
+
+
+def inspect(data, *, threshold=0.7, minimum=3):
+    """Run every check in one call and return the cleaned rows with the reasons."""
+    rows, development = check_rows(data["train"]), check_rows(data["development"])
+    repeats, conflicts = duplicates(rows, threshold)
+    return clean(data, profile(rows, data["targets"])["invalid_targets"], repeats, conflicts,
+                 leakage(rows, development, threshold), minimum)
+
+
 def ref(name):
     return {"$ref": name}
 
@@ -157,28 +187,9 @@ def tools(directory, source, version="1", *, threshold=0.7, minimum=3):
         return {"leaked": leakage(data["train"], data["development"], threshold)}
 
     def summarize(args, _request):
-        data = load(args)
-        reasons = {}
-        for row in args["invalid"]:
-            reasons[row] = "invalid target"
-        for item in args["leaked"]:
-            reasons.setdefault(item["row"], f"{item['kind']} overlap with development")
-        gone, promoted = set(reasons), {}
-        for item in args["repeats"]:
-            original = item["copy_of"]
-            if item["row"] in gone:
-                continue
-            if original in gone and original not in promoted:
-                promoted[original] = item["row"]  # The first copy replaces a removed original.
-            else:
-                reasons[item["row"]] = f"copy of {promoted.get(original, original)}"
-        kept = [row for row in data["train"] if row["id"] not in reasons]
-        conflicts = [item for item in args["conflicts"] if not set(item["rows"]) & reasons.keys()]
-        gaps = coverage(kept, data["development"], minimum)
-        return {"assessment": {**assess(reasons, conflicts, gaps, len(kept)), "coverage_gaps": gaps,
-                               "conflicts": conflicts},
-                "remove": [{"row": row, "reason": reason} for row, reason in sorted(reasons.items())],
-                "changed": bool(reasons) and bool(kept)}
+        result = clean(load(args), args["invalid"], args["repeats"], args["conflicts"], args["leaked"], minimum)
+        return {"assessment": result["assessment"], "remove": result["remove"],
+                "changed": bool(result["remove"]) and bool(result["rows"])}
 
     def save(args, request):
         data = load(args)

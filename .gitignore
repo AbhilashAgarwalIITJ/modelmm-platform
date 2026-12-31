@@ -15,6 +15,7 @@ workbench-data/
 screening-demo/
 agent-demo/
 data-demo/
+tune-demo/
 *.egg-info/
 build/
 dist/

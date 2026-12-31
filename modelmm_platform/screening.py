@@ -29,6 +29,10 @@ class BudgetWithdrawn(ValueError):
     """The current budget no longer covers the approved work."""
 
 
+class AlreadyUsed(ValueError):
+    """The single sealed evaluation, or this exact request, was already spent."""
+
+
 def names(value):
     return (isinstance(value, list) and bool(value) and len(value) == len(set(value))
             and all(isinstance(item, str) and item.strip() for item in value))
@@ -79,6 +83,11 @@ class Ledger:
                 actor TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(project,revision))""")
             db.execute("""CREATE TABLE IF NOT EXISTS screening_costs(
                 key TEXT PRIMARY KEY, project TEXT NOT NULL, revision INTEGER NOT NULL, cost INTEGER NOT NULL)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS screening_attempts(
+                key TEXT PRIMARY KEY, project TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL)""")
+            # A project gets one sealed evaluation, whatever its outcome.
+            db.execute("""CREATE UNIQUE INDEX IF NOT EXISTS screening_one_sealed
+                ON screening_attempts(project) WHERE kind='sealed'""")
 
     @contextmanager
     def session(self):
@@ -104,12 +113,20 @@ class Ledger:
             raise LookupError("Unknown screening project")
         spent = db.execute("SELECT COALESCE(SUM(cost),0) FROM screening_costs WHERE project=?",
                            (project,)).fetchone()[0]
-        return row["revision"], json.loads(row["spec"]), spent
+        slots = db.execute("SELECT COUNT(*) FROM screening_attempts WHERE project=? AND kind='train'",
+                           (project,)).fetchone()[0]
+        return row["revision"], json.loads(row["spec"]), spent, slots
 
     @staticmethod
     def append(db, project, spec, actor, reason):
         core.require(isinstance(project, str) and 0 < len(project) <= 64, "Invalid project name")
         core.require(isinstance(reason, str) and 0 < len(reason.strip()) <= 2000, "A reason is required")
+        sealed = db.execute("SELECT 1 FROM screening_attempts WHERE project=? AND kind='sealed'",
+                            (project,)).fetchone()
+        if sealed:
+            previous = Ledger.load(db, project)[1]
+            core.require({**previous, "budget": 0} == {**spec, "budget": 0},
+                         "Only the budget can change after sealed evaluation starts")
         latest = db.execute("SELECT COALESCE(MAX(revision),0) FROM screening_revisions WHERE project=?",
                             (project,)).fetchone()[0]
         db.execute("INSERT INTO screening_revisions VALUES (?,?,?,?,?)",
@@ -128,36 +145,56 @@ class Ledger:
 
     def set_budget(self, project, budget, actor, reason, *, expected_revision):
         with self.session() as db:
-            revision, spec, _ = self.load(db, project)
+            revision, spec, *_ = self.load(db, project)
             core.require(type(expected_revision) is int and revision == expected_revision,
                          "Scenario changed. Inspect it before revising the budget.")
             return self.append(db, project, {**spec, "budget": budget}, actor, reason)
 
     def report(self, project):
         with self.session() as db:
-            revision, spec, spent = self.load(db, project)
+            revision, spec, spent, slots = self.load(db, project)
+            attempts = [{"kind": row["kind"], **json.loads(row["detail"])} for row in db.execute(
+                "SELECT kind,detail FROM screening_attempts WHERE project=? ORDER BY rowid", (project,))]
             history = [dict(row) for row in db.execute(
                 "SELECT revision,actor,reason FROM screening_revisions WHERE project=? ORDER BY revision",
                 (project,))]
         return {"project": project, "revision": revision, "scenario": spec,
-                "resources": resources(spec, spent), "revisions": history}
+                "resources": resources(spec, spent, slots), "revisions": history, "attempts": attempts}
 
     def verify(self, db, project, revision, cost):
         """Check an approved request against the current scenario. Call inside one session."""
-        current, spec, spent = self.load(db, project)
+        current, spec, spent, slots = self.load(db, project)
         if spent + cost > spec["budget"]:
             raise BudgetWithdrawn("The current budget does not cover the approved work")
         if current != revision:
             raise StaleApproval("The scenario changed after this run was planned. Start a new run.")
-        return spec, spent
+        return spec, spent, slots
 
     def reserve(self, project, revision, cost, key, scope):
         with self.session() as db:
-            spec, spent = self.verify(db, project, revision, cost)
+            spec, spent, slots = self.verify(db, project, revision, cost)
             core.require(scope == comparison_scope(spec) and cost == screening_cost(spec),
                          "Approved comparison differs from the scenario")
             db.execute("INSERT INTO screening_costs VALUES (?,?,?,?)", (key, project, revision, cost))
-            return spec, spent + cost
+            return spec, resources(spec, spent + cost, slots)
+
+    def attempt(self, project, revision, cost, key, kind, detail):
+        """Reserve cost and record a training, development or sealed attempt in one transaction."""
+        with self.session() as db:
+            spec, _, slots = self.verify(db, project, revision, cost)
+            core.require(kind != "train" or slots < spec["training_slots"], "No training slot remains")
+            try:
+                db.execute("INSERT INTO screening_attempts VALUES (?,?,?,?)", (key, project, kind, core.encode(detail)))
+            except sqlite3.IntegrityError as exc:
+                raise AlreadyUsed("This attempt was already used") from exc
+            db.execute("INSERT INTO screening_costs VALUES (?,?,?,?)", (key, project, revision, cost))
+            return spec
+
+    def outcome(self, key, **detail):
+        with self.session() as db:
+            row = db.execute("SELECT detail FROM screening_attempts WHERE key=?", (key,)).fetchone()
+            db.execute("UPDATE screening_attempts SET detail=? WHERE key=?",
+                       (core.encode({**json.loads(row["detail"]), **detail}), key))
 
 
 def comparison_scope(spec):
@@ -168,10 +205,10 @@ def screening_cost(spec):
     return spec["costs"]["checkpoint"] * len(spec["checkpoints"])
 
 
-def resources(spec, spent):
+def resources(spec, spent, slots=0):
     return {"budget": spec["budget"], "spent": spent, "remaining": max(0, spec["budget"] - spent),
             "screening_cost": screening_cost(spec), "training_cost": spec["costs"]["train"],
-            "training_slots": spec["training_slots"]}
+            "training_slots": max(0, spec["training_slots"] - slots)}
 
 
 def pass_rate(rows, side, weights):
@@ -294,14 +331,14 @@ def tools(directory, ledger, evaluator: Callable[[dict], dict], version="1"):
 
     def run_comparison(args, request):
         # Reserve before inference. A failed evaluator still consumes its reservation.
-        spec, spent = ledger.reserve(args["project"], args["revision"], args["cost"], request.key, args["scope"])
+        spec, budget = ledger.reserve(args["project"], args["revision"], args["cost"], request.key, args["scope"])
         evidence, comparison = compare(spec, evaluator)
-        return {"evidence": evidence, "comparison": comparison, "resources": resources(spec, spent)}
+        return {"evidence": evidence, "comparison": comparison, "resources": budget}
 
     def choose(args, _request):
         decision = decide(args["evidence"], args["policy"], args["resources"])
-        return {"decision": decision, "sufficient": decision["action"] == "reuse_checkpoint",
-                "train": decision["action"] == "propose_training"}
+        return {"decision": decision, "checkpoint": decision["checkpoint"],
+                "sufficient": decision["action"] == "reuse_checkpoint", "train": decision["action"] == "propose_training"}
 
     def record(args, request):
         action = args["action"]
@@ -321,8 +358,9 @@ def tools(directory, ledger, evaluator: Callable[[dict], dict], version="1"):
         "screening_compare": Tool(version, {
             "project": "text", "revision": "integer", "scope": "object", "cost": "integer"},
             {"evidence": "array", "comparison": "text", "resources": "object"}, run_comparison, effect="write"),
-        "screening_decide": Tool("1", {"evidence": "array", "policy": "object", "resources": "object"},
-                                 {"decision": "object", "sufficient": "boolean", "train": "boolean"}, choose),
+        "screening_decide": Tool("2", {"evidence": "array", "policy": "object", "resources": "object"},
+                                 {"decision": "object", "checkpoint": "text", "sufficient": "boolean",
+                                  "train": "boolean"}, choose),
         "screening_record": Tool("1", {
             "action": "text", "project": "text", "revision": "integer", "decision": "object",
             "resources": "object", "evidence": "array", "comparison": "text"},

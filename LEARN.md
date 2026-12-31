@@ -35,6 +35,10 @@ Start the [workbench](PLATFORM.md#quick-start) and run `screen-sufficient`, then
 
 Run the `agent` template in the [workbench](PLATFORM.md#quick-start). Open `investigate` and match each tool call to the evidence it returned. Run it again with `simulate_outage` set to `true`, and then with a `token_budget` of `500`. Explain which component made each decision: the model or the code. Finally, compare this run with `knowledge`, which answers a policy question with a fixed graph. The [agent guide](PLATFORM.md#run-a-bounded-agent) covers real models.
 
+## Lab 6 · Follow a model change from gap to release
+
+Run `dataset` first and explain why its result is not ready. Then run `finetune` and approve each step after reading its request. Find the measured gap, the chosen recipe, the development diagnosis and the sealed interval. Start a second run on the same project and explain where it stops.
+
 ## Architecture map
 
 | Concept | What to inspect |
