@@ -85,27 +85,8 @@ GRAPH = {
 
 
 def advisor(ledger, retrieve, memory, namespace="advisor", models=None):
-    """Build the advisor. Its tools expose budget facts only, never family names or artifacts."""
-    def inspect(args, _request):
-        report = ledger.report(args["project"])
-        budget = report["resources"]
-        return {"project": args["project"], "revision": report["revision"],
-                **{key: budget[key] for key in ("budget", "remaining", "training_cost", "training_slots")}}
-
-    def recall(args, _request):
-        packed = compress(memory.recall(namespace, args["query"], limit=5))
-        return {"context": packed["context"], "sources": packed["sources"], "notes": packed["notes"]}
-
-    return Agent(models or STAND_INS, {
-        "search_policy": AgentTool(retrieve, "Search the policy documents for access, review and data rules."),
-        "recall_memory": AgentTool(Tool("1", {"query": "text"}, {
-            "context": "text", "sources": "array", "notes": "integer"}, recall),
-            "Recall earlier notes saved for this workspace."),
-        "inspect_project": AgentTool(Tool("1", {"project": "text"}, {
-            "project": "text", "revision": "integer", "budget": "integer", "remaining": "integer",
-            "training_cost": "integer", "training_slots": "integer"}, inspect),
-            "Read the current budget of a checkpoint screening project by name."),
-    })
+    """The single-agent advisor, reusing the shared tool set."""
+    return Agent(models or STAND_INS, board_tools(ledger, retrieve, memory, namespace))
 
 
 def tools(directory, agent):
@@ -129,4 +110,80 @@ def tools(directory, agent):
             "steps": "array", "usage": "object"}, investigate),
         "agent_save": Tool("1", {"question": "text", "answer": "text", "evidence": "array"},
                            {"artifact": "text"}, save, effect="write"),
+    }
+
+
+def board(ledger, retrieve, memory, models=None):
+    """A small supervised team reusing the advisor's tools for a routed investigation."""
+    from .agent import AgentTool
+    from .engine import Tool
+    from .memory import compress
+    from .team import Board, Specialist
+
+    advisor = board_tools(ledger, retrieve, memory)
+    specialists = (
+        Specialist("budget", "Report only on budgets, costs and training slots.", ("inspect_project",),
+                   ("budget", "cost", "afford", "slot", "spend"), always=False),
+        Specialist("policy", "Report only on access, review and data rules.", ("search_policy", "recall_memory"),
+                   ("access", "policy", "review", "sealed", "data", "earlier"), always=True),
+    )
+    return Board(models or STAND_INS, advisor, specialists)
+
+
+def board_tools(ledger, retrieve, memory, namespace="advisor"):
+    from .agent import AgentTool
+    from .engine import Tool
+    from .memory import compress
+
+    def inspect(args, _request):
+        report = ledger.report(args["project"])
+        budget = report["resources"]
+        return {"project": args["project"], "revision": report["revision"],
+                **{key: budget[key] for key in ("budget", "remaining", "training_cost", "training_slots")}}
+
+    def recall(args, _request):
+        packed = compress(memory.recall(namespace, args["query"], limit=5))
+        return {"context": packed["context"], "sources": packed["sources"], "notes": packed["notes"]}
+
+    return {
+        "search_policy": AgentTool(retrieve, "Search the policy documents for access, review and data rules."),
+        "recall_memory": AgentTool(Tool("1", {"query": "text"}, {
+            "context": "text", "sources": "array", "notes": "integer"}, recall),
+            "Recall earlier notes saved for this workspace."),
+        "inspect_project": AgentTool(Tool("1", {"project": "text"}, {
+            "project": "text", "revision": "integer", "budget": "integer", "remaining": "integer",
+            "training_cost": "integer", "training_slots": "integer"}, inspect),
+            "Read the current budget of a checkpoint screening project by name."),
+    }
+
+
+TEAM_INPUT = {"question": "Can screen-gap afford training and what are the data access rules?",
+              "token_budget": 12000}
+TEAM_GRAPH = {
+    "name": "team", "inputs": {"question": "text", "token_budget": "integer"},
+    "nodes": [
+        {"id": "investigate", "tool": "team_investigate",
+         "args": {"question": ref("input.question"), "token_budget": ref("input.token_budget")}},
+        {"id": "record", "tool": "team_record", "after": ["investigate"],
+         "args": {"question": ref("input.question"), "verdict": ref("investigate.verdict"),
+                  "reports": ref("investigate.reports")}},
+    ],
+}
+
+
+def team_tools(directory, board):
+    from .engine import Tool
+
+    def investigate(args, request):
+        return board.investigate(args["question"], request, token_budget=args["token_budget"])
+
+    def record(args, request):
+        return {"artifact": publish(directory, f"team-{request.key}.json", args)}
+
+    return {
+        "team_investigate": Tool("1", TEAM_GRAPH["inputs"], {
+            "question_specialists": "array", "verdict": "text", "confidence": "text", "disagreement": "boolean",
+            "answered": "array", "dissenting": "array", "reports": "array", "usage": "object"}, investigate),
+        "team_record": Tool("1", {"question": "text", "verdict": "text", "reports": "array"},
+                            {"artifact": "text"}, record, effect="write"),
     }

@@ -16,7 +16,8 @@ DEFAULTS = {"knowledge": {"question": "How do I request dataset access?"},
             "review": {"source": "def total(items=[]):\n    return sum(items)\n"},
             **{name: {"project": name} for name in screening_example.PROJECTS},
             "agent": agent_example.INPUT, "dataset": {"dataset": "tickets-flawed"},
-            "finetune": {"project": lifecycle.PROJECT}}
+            "finetune": {"project": lifecycle.PROJECT},
+            "team": agent_example.TEAM_INPUT}
 def ref(name):
     return {"$ref": name}
 
@@ -45,6 +46,7 @@ TEMPLATES = {
     "agent": agent_example.GRAPH,
     "dataset": dataset.GRAPH,
     "finetune": lifecycle.GRAPH,
+    "team": agent_example.TEAM_GRAPH,
 }
 
 
@@ -121,5 +123,6 @@ def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, eval
         **screening.tools(directory, ledger, evaluator, evaluator_version),
         **lifecycle.tools(directory, ledger, evaluator, lab or lifecycle.example_lab(checkpoints), evaluator_version),
         **agent_example.tools(directory, agent_example.advisor(ledger, lookup, memory, models=models)),
+        **agent_example.team_tools(directory, agent_example.board(ledger, lookup, memory, models)),
         **dataset.tools(directory, datasets or dataset.example, dataset_version),
     }
