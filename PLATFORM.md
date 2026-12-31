@@ -35,6 +35,7 @@ flowchart TD
 | Fine-tuning lifecycle | [lifecycle.py](modelmm_platform/lifecycle.py) | Screening, data checks, recipe choice, training, development, one sealed evaluation and release review under one budget |
 | Dataset checks | [dataset.py](modelmm_platform/dataset.py) | Target validation, near-copy search, development leakage, behavior coverage and reviewed cleaning |
 | Agent loop | [agent.py](modelmm_platform/agent.py), [agent_example.py](modelmm_platform/agent_example.py) | Model-chosen read tools, argument checks, evidence ids, limits and named stop reasons |
+| Memory and retrieval | [memory.py](modelmm_platform/memory.py), [redaction.py](modelmm_platform/redaction.py) | Namespaced working, episodic and semantic memory, overlap-and-recency recall, consolidation, bounded compression and identifier redaction |
 | Model routing | [models.py](modelmm_platform/models.py) | `Backend` contract, capability and cost routing, fallback, and an OpenAI-compatible tool-calling adapter |
 | Retrieval | [knowledge.py](modelmm_platform/knowledge.py) | `Knowledge.search` contract and namespace-scoped SQLite lexical retrieval, with optional one-hop linked evidence |
 | Optional interoperability | [mcp_adapter.py](modelmm_platform/mcp_adapter.py) | Local stdio client and server through the upstream MCP SDK. The allowlisted named read tool has its own input/output validation. |
@@ -193,6 +194,8 @@ Every run ends with one status:
 Set `simulate_outage` to `true` in the input to see a fallback. Set `token_budget` to `500` to see a budget stop.
 
 **Use real models.** Copy [models.example.json](models.example.json), edit it, and set `MODELMM_MODELS` to its path. The file names the environment variable that holds each key and never contains the key. Prices are micro-USD per 1,000 tokens and are your own figures. The question and tool results are sent to the configured endpoint. A network failure moves the run to the next model and keeps the failed request's full reservation, because the provider may still bill it. No live endpoint has been qualified. Run `agent_eval --repeat 5` against yours first.
+
+**Memory and privacy.** The advisor can call `recall_memory`, and every tool result is redacted before it reaches the model, while the reviewer still sees the original in the evidence. `memory.Memory` keeps namespaced working, episodic and semantic notes. `recall` ranks by term overlap and recency, `consolidate` folds old episodes into a summary, and `compress` fits notes into a character budget with citations. Redaction masks emails, phone numbers, card numbers, IP addresses and token-like strings only. It is not a complete privacy control, and it does not catch names or paraphrased identifiers.
 
 **Add a tool.** Wrap a read-only `engine.Tool` in `AgentTool` with a description, and pass it to `Agent`. Write tools are refused. Put each effect in a later workflow step, as `save-answer` does. The prompt, model list, tool versions and limits are part of the tool version, so a run cannot resume after they change.
 

@@ -13,6 +13,7 @@
 | 9 · Agent loop | Model-chosen read tools with routing, fallback, token and cost budgets, grounded termination and an evaluation set. | Implemented and tested offline with scripted models and a local HTTP endpoint. No live model qualified. |
 | 10 · Dataset quality | Target validation, near-copy search, development leakage, behavior coverage and a reviewed cleaning step. | Implemented and tested locally on generated data with planted defects. Paraphrases are not detected. |
 | 11 · Lifecycle on the engine | Screening, data checks, recipe choice, training, development, one sealed evaluation and release review in one run. | Implemented and tested. Results match the original runtime on the CPU reference. No GPU trainer tested. |
+| 12 · Memory and privacy | Namespaced working, episodic and semantic memory, overlap-and-recency recall, consolidation, compression, and identifier redaction wired into the agent. | Implemented and tested locally. Redaction is pattern-based. |
 
 ## Agent loop increment
 
@@ -55,7 +56,7 @@
 2. Integrate an externally isolated trainer with explicit scoped credentials and cancel/reconcile operations. Add public or generated coverage and leakage fixtures and validate a real LoRA run.
 3. Qualify enterprise authentication, protected artifact storage and tenant policies, distributed orchestration and OpenTelemetry collection. Fail load and recovery tests before enabling real workloads.
 4. Extend the tested local MCP example to remote transport only after selecting an interoperability target and identity model. Keep discovery and authorization separate.
-5. Qualify the agent loop on live models. Add hybrid retrieval, context compression, calibrated judge comparisons and online telemetry when representative data and provider measurements are available.
+5. Qualify the agent loop on live models. Add embeddings and hybrid retrieval, calibrated judge comparisons and online telemetry when representative data and provider measurements are available.
 6. Maintain third-party attribution and dependency inventories for the owner-approved Apache 2.0 release.
 
 ## Release review
