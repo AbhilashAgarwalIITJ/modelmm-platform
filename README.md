@@ -7,6 +7,7 @@
 | Explore concepts beside a live execution trace | [Architecture Workbench](PLATFORM.md) |
 | Connect your own tools or define a graph | [Developer and adoption guide](PLATFORM.md#use-it-in-a-product) |
 | Screen existing checkpoints before training | [Checkpoint screening](PLATFORM.md#screen-checkpoints-before-training) |
+| Run a tool-calling agent with budgets and fallback | [Agent loop](PLATFORM.md#run-a-bounded-agent) |
 | Try the fine-tuning lifecycle | [Fine-tuning and evaluation guide](MULTI_AGENT.md) |
 | Prepare for a senior architecture interview | [Interview handbook](INTERVIEW.md) |
 | Verify which capabilities are tested | [Coverage matrix](COVERAGE.md) and [Research and decisions](RESEARCH.md) |

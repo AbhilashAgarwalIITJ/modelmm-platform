@@ -31,6 +31,10 @@ The reference example trains and scores a small, supervised next-token model on 
 
 Start the [workbench](PLATFORM.md#quick-start) and run `screen-sufficient`, then `screen-gap`. Predict each decision from the `compare` evidence before you run `decide`. Next, start a new run, approve `compare`, set the budget to 0 and run the next node. Confirm that the step fails, that spending is unchanged and that no decision appears. The [screening guide](PLATFORM.md#screen-checkpoints-before-training) has the CLI equivalent.
 
+## Lab 5 · Let a model choose the next step
+
+Run the `agent` template in the [workbench](PLATFORM.md#quick-start). Open `investigate` and match each tool call to the evidence it returned. Run it again with `simulate_outage` set to `true`, and then with a `token_budget` of `500`. Explain which component made each decision: the model or the code. Finally, compare this run with `knowledge`, which answers a policy question with a fixed graph. The [agent guide](PLATFORM.md#run-a-bounded-agent) covers real models.
+
 ## Architecture map
 
 | Concept | What to inspect |
@@ -43,7 +47,7 @@ Start the [workbench](PLATFORM.md#quick-start) and run `screen-sufficient`, then
 | Human review and tool boundaries | Reviewers see a tool preview. Execution checks the approval and request fingerprint, reserves cost, and records the outcome. |
 | Workflow evaluation | The benchmark grades decisions, observed tool execution and charged budget. This complements the held-out evaluation of the trained candidate. |
 
-Optional `--llm` adds role-specific advice within the allowed stage. The core design uses configured stage routing and specialist parallelism. It does not require dynamic task decomposition or a vector database.
+Optional `--llm` adds role-specific advice within the allowed stage. The core design uses configured stage routing and specialist parallelism. It does not require dynamic task decomposition or a vector database. The separate `agent` template shows model-chosen tool calls.
 
 ## Public references
 

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from . import engine
+from .models import models_from_env
 from .telemetry import trace
 from .workflows import DEFAULTS, TEMPLATES, screening_ledger, tool_registry
 
@@ -36,7 +37,10 @@ def main():
     budget.add_argument("--reason", required=True)
     args = parser.parse_args()
     folder = Path(args.directory).resolve()
-    registry = tool_registry(folder / "artifacts")
+    try:
+        registry = tool_registry(folder / "artifacts", models=models_from_env())
+    except (OSError, TypeError, ValueError) as exc:
+        parser.exit(1, f"ModelMM: {exc}\n")
     if args.mcp:
         from .mcp_adapter import registered_tool
         registry["retrieve"] = registered_tool(folder / "mcp-knowledge.sqlite")

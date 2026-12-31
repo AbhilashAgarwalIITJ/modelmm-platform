@@ -2,7 +2,7 @@
 import ast
 from pathlib import Path
 
-from . import screening, screening_example
+from . import agent_example, screening, screening_example
 from .artifacts import publish
 from .engine import Tool
 from .knowledge import Document, Knowledge, SqliteKnowledge
@@ -14,7 +14,8 @@ KNOWLEDGE_DOCS = (
 )
 DEFAULTS = {"knowledge": {"question": "How do I request dataset access?"},
             "review": {"source": "def total(items=[]):\n    return sum(items)\n"},
-            **{name: {"project": name} for name in screening_example.PROJECTS}}
+            **{name: {"project": name} for name in screening_example.PROJECTS},
+            "agent": agent_example.INPUT}
 def ref(name):
     return {"$ref": name}
 
@@ -40,6 +41,7 @@ TEMPLATES = {
     },
     # Both exercises run one graph. Their evidence selects a different branch.
     **dict.fromkeys(screening_example.PROJECTS, screening.GRAPH),
+    "agent": agent_example.GRAPH,
 }
 
 
@@ -47,7 +49,8 @@ def screening_ledger(root):
     return screening.Ledger(Path(root) / "screening.sqlite")
 
 
-def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, evaluator_version="1"):
+def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, evaluator_version="1",
+                  models=None):
     directory = Path(root)
     directory.mkdir(parents=True, exist_ok=True)
     if knowledge is None:
@@ -97,8 +100,9 @@ def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, eval
     def save(args, request):
         return {"artifact": publish(directory, f"review-{request.key}.json", args)}
 
+    lookup = Tool("1", {"question": "text"}, {"documents": "array", "found": "boolean"}, retrieve)
     return {
-        "retrieve": Tool("1", {"question": "text"}, {"documents": "array", "found": "boolean"}, retrieve),
+        "retrieve": lookup,
         "answer": Tool("1", {"documents": "array"}, {"answer": "text", "sources": "array"}, answer),
         "structure": Tool("1", {"source": "text"}, {"findings": "array"}, structure),
         "style": Tool("1", {"source": "text"}, {"findings": "array"}, style),
@@ -106,4 +110,5 @@ def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, eval
                         {"findings": "array", "has_findings": "boolean"}, summary),
         "save": Tool("1", {"findings": "array"}, {"artifact": "text"}, save, effect="write"),
         **screening.tools(directory, ledger, evaluator or screening_example.evaluator(checkpoints), evaluator_version),
+        **agent_example.tools(directory, agent_example.advisor(ledger, lookup, models)),
     }
