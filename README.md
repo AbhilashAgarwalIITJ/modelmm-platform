@@ -1,10 +1,20 @@
-# ModelMM v1
+# ModelMM
 
 ModelMM runs a human-governed agentic workflow for LLM fine-tuning and model improvement. It tracks what changed, which evidence supports the next action, how much budget has been reserved, and whether a candidate has cleared the configured evaluation gates.
 
 The local workflow can start with an existing candidate or run through dataset generation, validation and training. It compares a candidate with the baseline on development families before proposing one evaluation on sealed families. Every tool invocation requires a human approval. After each invocation the next proposal reflects the latest results and the remaining budget.
 
-## Try it
+## Multi-agent platform
+
+Start with [the multi-agent platform guide](MULTI_AGENT.md). Specialist agents consult shared evidence, a critic reviews their recommendations, humans approve tool execution, and a live dashboard traces the decision from proposal through release review.
+
+```sh
+python -m modelmm_platform demo
+```
+
+The original single-operator CLI and tool contract are documented below. Use a separate database for each multi-agent project.
+
+## Original CLI quickstart
 
 Use Python 3.10 or newer. The synthetic demo needs no GPU, third-party package or API key.
 
