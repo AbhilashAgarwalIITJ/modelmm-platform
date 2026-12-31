@@ -12,6 +12,9 @@
 | Prepare for a senior architecture interview | [Interview handbook](INTERVIEW.md) |
 | Verify which capabilities are tested | [Coverage matrix](COVERAGE.md) and [Research and decisions](RESEARCH.md) |
 | Review deployment and security limits | [Security and deployment](SECURITY.md) |
+| Use the API or extend the platform | [API and extension reference](API.md) |
+| Adopt it in a product | [Startup adoption guide](ADOPTION.md) |
+| Look up a term | [Glossary](GLOSSARY.md) |
 | Build or contribute | [Backlog and progress](ROADMAP.md) and [Contributing](CONTRIBUTING.md) |
 
 ModelMM is published under [Apache 2.0](LICENSE). [NOTICE](NOTICE) records attribution.
