@@ -1,0 +1,23 @@
+# Glossary
+
+- **Node** — one step in a workflow graph.
+- **Tool** — a versioned function with typed input and output and a read or write effect.
+- **Graph** — a named set of nodes with typed references and dependencies.
+- **Run** — one execution of a graph, with persisted state and events.
+- **Claim** — a transactional reservation of a node for one worker.
+- **Idempotency key** — a stable identifier for an effect across known retries.
+- **Review** — a human approval bound to an exact request digest before a write.
+- **Reconciliation** — manual resolution of an in-flight effect of unknown outcome.
+- **Attestation** — recorded human evidence for a fine-tuning decision.
+- **Development families** — task groups used to compare models before release.
+- **Sealed evaluation** — the single held-out evaluation of the chosen candidate.
+- **Retention gate** — a check that a candidate did not lose existing behavior.
+- **Critical failure** — a retained case the baseline passed and the candidate failed.
+- **Screening** — comparing existing checkpoints before proposing training.
+- **Agent** — a model choosing read tools in a bounded loop that code controls.
+- **Specialist and board** — a scoped agent and a supervised team of them.
+- **Grounding** — how much of an answer is supported by its cited evidence.
+- **Calibration** — measuring a judge against human labels before trusting it.
+- **Redaction** — masking identifiers before storage or a model call.
+- **Namespace** — a memory scope that isolates one tenant from another.
+- **Trace** — a payload-minimized OTLP record of a run's decisions and timing.
