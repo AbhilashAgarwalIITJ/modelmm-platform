@@ -84,4 +84,18 @@ LESSONS = {
         "exercise": "Switch to tickets-clean and compare. Then lower the similarity threshold and find the first false positive.",
         "source": "modelmm_platform/dataset.py",
     },
+    "finetune": {
+        "title": "Fine-tuning lifecycle, end to end",
+        "concept": "Evidence-driven routing, one shared budget, reviewed training and a single sealed evaluation",
+        "why": "Connect the decision to train, the data checks, the experiment and the release evidence in one traceable run.",
+        "when": "Use when a model change must be justified before spending and checked on untouched data before release.",
+        "avoid": "A prompt or retrieval change is cheaper to try first. The bundled model is tiny and proves the process only.",
+        "io": "Input is a project. Output is a trained candidate, development diagnosis, sealed result and reviewed release record.",
+        "failure": "Finish one run, then start another. The sealed step fails with AlreadyUsed, because a project gets one sealed evaluation.",
+        "production": "Put your trainer and evaluators behind Lab with their own credentials. Host sealed data in a separate service.",
+        "question": "Why allow only one sealed evaluation?",
+        "answer": "Every look at held-out results leaks information into later choices. After several looks the score no longer estimates performance on unseen work.",
+        "exercise": "Pass a trainer that damages retention and follow the diagnosis into the next recipe recommendation.",
+        "source": "modelmm_platform/lifecycle.py",
+    },
 }

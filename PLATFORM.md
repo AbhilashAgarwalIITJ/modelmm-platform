@@ -12,7 +12,7 @@ printf '%s\n' "$MODELMM_OPERATOR_TOKEN"
 python -m modelmm_platform.workbench
 ```
 
-Open http://127.0.0.1:8100. Enter the token, select **knowledge**, **review**, **screen-sufficient**, **screen-gap**, **agent** or **dataset**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
+Open http://127.0.0.1:8100. Enter the token, select **knowledge**, **review**, **screen-sufficient**, **screen-gap**, **agent**, **dataset** or **finetune**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
 
 The workbench accepts the bundled templates. Trusted extension authors can load a custom graph from disk through the CLI or embed the runtime in a service. Installing the package adds the `modelmm-graph` and `modelmm-workbench` commands.
 
@@ -32,6 +32,7 @@ flowchart TD
 | Graph and execution | [engine.py](modelmm_platform/engine.py) | Trusted manifest, typed arguments, ordered dependencies, typed conditional edges, terminal state and transactional claims |
 | Domain tools | [workflows.py](modelmm_platform/workflows.py) | Versioned `Tool` entries with input/output types, effect classification and callable handlers |
 | Checkpoint screening | [screening.py](modelmm_platform/screening.py), [screening_example.py](modelmm_platform/screening_example.py) | Versioned development-only scenario, cost reservations, shared-family comparison, decision policy and two generated exercises |
+| Fine-tuning lifecycle | [lifecycle.py](modelmm_platform/lifecycle.py) | Screening, data checks, recipe choice, training, development, one sealed evaluation and release review under one budget |
 | Dataset checks | [dataset.py](modelmm_platform/dataset.py) | Target validation, near-copy search, development leakage, behavior coverage and reviewed cleaning |
 | Agent loop | [agent.py](modelmm_platform/agent.py), [agent_example.py](modelmm_platform/agent_example.py) | Model-chosen read tools, argument checks, evidence ids, limits and named stop reasons |
 | Model routing | [models.py](modelmm_platform/models.py) | `Backend` contract, capability and cost routing, fallback, and an OpenAI-compatible tool-calling adapter |
@@ -111,7 +112,7 @@ The policy stops without a proposal in these cases:
 
 **Use your own checkpoints.** Call `screening_ledger(root).configure(project, scenario, actor, reason)` with the fields in `screening.FIELDS`. Then pass `tool_registry(root, evaluator=..., evaluator_version=...)` a function that follows the `development` [adapter contract](README.md#connect-your-tools). Change the version whenever the evaluator changes. Each checkpoint must return the same baseline tasks and cover every listed family. A scenario has no field for training or sealed families. List development families only, because the platform cannot tell what a family name refers to.
 
-**Continue in the governed runtime.** For a shortlisted checkpoint, set its identifier as `candidate` in a [fine-tuning scenario](MULTI_AGENT.md). It then repeats the development check before the single sealed evaluation. For a training proposal, leave `candidate` unset and record the required attestations. This handoff is manual, and the two runtimes keep separate budgets.
+**Continue in the governed runtime.** For a shortlisted checkpoint, set its identifier as `candidate` in a [fine-tuning scenario](MULTI_AGENT.md). It then repeats the development check before the single sealed evaluation. For a training proposal, leave `candidate` unset and record the required attestations. This handoff is manual, and the two runtimes keep separate budgets. To avoid both, use the `finetune` template, which continues in the same run.
 
 ## Check training data
 
@@ -125,6 +126,36 @@ python -m modelmm_platform.graph_cli --directory data-demo drain RUN_ID
 To check your own data, pass `tool_registry(root, datasets=load)`. The function takes a dataset name and returns `train` and `development` rows plus the allowed `targets`. Rows need the fields in `dataset.FIELDS`. The run stops if the data changes after it was profiled.
 
 Similarity uses overlapping three-word sequences, so it finds copies and small edits but not paraphrases. The checks never see sealed data. Overlap between training and sealed data must be tested by the sealed evaluator.
+
+## Run the fine-tuning lifecycle
+
+The `finetune` template connects the whole flagship lifecycle in one run and one budget. The bundled project fits a very small real model on a CPU in under a second.
+
+```mermaid
+flowchart TD
+  A["compare existing checkpoints"] --> B["decide"]
+  B -->|"target met"| S["sealed evaluation, once"]
+  B -->|"measured gap"| C["check training data"]
+  C -->|"ready"| D["recommend a recipe"]
+  D --> E["train: approval"]
+  E --> F["development and diagnosis"]
+  F -->|"passes"| S
+  F -->|"fails"| G["stop, inform the next recipe"]
+  S -->|"eligible"| R["release review"]
+```
+
+```sh
+python -m modelmm_platform.graph_cli --directory tune-demo start --template finetune
+python -m modelmm_platform.graph_cli --directory tune-demo drain RUN_ID
+```
+
+Review each waiting step with its `request_digest`, then drain again, as in the screening example. Comparison, training, development and sealed evaluation each reserve budget and need approval. Training also uses a slot.
+
+- **One sealed evaluation.** The project's single attempt is spent before any sealed row is read, so a failed evaluation is not retried. Afterwards only the budget can change. The sealed families stay inside the evaluator, which also reports whether training text overlaps with them.
+- **Learning from failure.** When development fails, the run stops with a diagnosis. The next run recommends a gentler recipe after lost behavior, or a stronger one after a weak gain.
+- **Your own trainer.** Pass `tool_registry(root, evaluator=..., lab=Lab(...))`. `Lab` holds four things: a version, the data source, the trainer and the sealed evaluator. `lifecycle.command([...])` wraps a trusted program that reads and writes JSON, such as a LoRA script. No GPU trainer has been tested.
+
+The earlier commands (`demo`, `reference`, `serve`) still work and keep their own database. A test confirms that both runtimes produce the same model, and the same development and sealed quality, retention and critical-failure results.
 
 ## Run a bounded agent
 

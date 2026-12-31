@@ -2,7 +2,7 @@
 import ast
 from pathlib import Path
 
-from . import agent_example, dataset, screening, screening_example
+from . import agent_example, dataset, lifecycle, screening, screening_example
 from .artifacts import publish
 from .engine import Tool
 from .knowledge import Document, Knowledge, SqliteKnowledge
@@ -15,7 +15,8 @@ KNOWLEDGE_DOCS = (
 DEFAULTS = {"knowledge": {"question": "How do I request dataset access?"},
             "review": {"source": "def total(items=[]):\n    return sum(items)\n"},
             **{name: {"project": name} for name in screening_example.PROJECTS},
-            "agent": agent_example.INPUT, "dataset": {"dataset": "tickets-flawed"}}
+            "agent": agent_example.INPUT, "dataset": {"dataset": "tickets-flawed"},
+            "finetune": {"project": lifecycle.PROJECT}}
 def ref(name):
     return {"$ref": name}
 
@@ -43,6 +44,7 @@ TEMPLATES = {
     **dict.fromkeys(screening_example.PROJECTS, screening.GRAPH),
     "agent": agent_example.GRAPH,
     "dataset": dataset.GRAPH,
+    "finetune": lifecycle.GRAPH,
 }
 
 
@@ -51,7 +53,7 @@ def screening_ledger(root):
 
 
 def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, evaluator_version="1",
-                  models=None, datasets=None, dataset_version="1"):
+                  models=None, datasets=None, dataset_version="1", lab=None):
     directory = Path(root)
     directory.mkdir(parents=True, exist_ok=True)
     if knowledge is None:
@@ -61,6 +63,8 @@ def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, eval
     ledger = screening_ledger(directory)
     checkpoints = directory / "checkpoints"
     screening_example.seed(ledger, checkpoints)
+    lifecycle.seed(ledger, checkpoints)
+    evaluator = evaluator or screening_example.evaluator(checkpoints)
 
     def retrieve(args, _request):
         docs = knowledge.search("example", args["question"])
@@ -110,7 +114,8 @@ def tool_registry(root, knowledge: Knowledge | None = None, evaluator=None, eval
         "summary": Tool("1", {"syntax": "array", "style": "array"},
                         {"findings": "array", "has_findings": "boolean"}, summary),
         "save": Tool("1", {"findings": "array"}, {"artifact": "text"}, save, effect="write"),
-        **screening.tools(directory, ledger, evaluator or screening_example.evaluator(checkpoints), evaluator_version),
+        **screening.tools(directory, ledger, evaluator, evaluator_version),
+        **lifecycle.tools(directory, ledger, evaluator, lab or lifecycle.example_lab(checkpoints), evaluator_version),
         **agent_example.tools(directory, agent_example.advisor(ledger, lookup, models)),
         **dataset.tools(directory, datasets or dataset.example, dataset_version),
     }
