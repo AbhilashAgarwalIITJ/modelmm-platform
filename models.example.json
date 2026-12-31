@@ -1,0 +1,7 @@
+[
+  {"name": "local", "url": "http://127.0.0.1:8000/v1", "model": "your-local-model",
+   "context_tokens": 16000, "quality": 1, "output_field": "max_tokens"},
+  {"name": "hosted", "url": "https://models.example.com/v1", "model": "your-hosted-model",
+   "key_env": "HOSTED_MODEL_KEY", "context_tokens": 64000, "quality": 2,
+   "input_price": 1000, "output_price": 4000}
+]

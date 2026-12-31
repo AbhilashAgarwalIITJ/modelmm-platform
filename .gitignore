@@ -13,6 +13,7 @@ learn-cpu/
 
 workbench-data/
 screening-demo/
+agent-demo/
 *.egg-info/
 build/
 dist/

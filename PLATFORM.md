@@ -12,9 +12,9 @@ printf '%s\n' "$MODELMM_OPERATOR_TOKEN"
 python -m modelmm_platform.workbench
 ```
 
-Open http://127.0.0.1:8100. Enter the token, select **knowledge**, **review**, **screen-sufficient** or **screen-gap**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
+Open http://127.0.0.1:8100. Enter the token, select **knowledge**, **review**, **screen-sufficient**, **screen-gap** or **agent**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
 
-The workbench accepts the four bundled templates. Trusted extension authors can load a custom graph from disk through the CLI or embed the runtime in a service. Installing the package adds the `modelmm-graph` and `modelmm-workbench` commands.
+The workbench accepts the five bundled templates. Trusted extension authors can load a custom graph from disk through the CLI or embed the runtime in a service. Installing the package adds the `modelmm-graph` and `modelmm-workbench` commands.
 
 ## Architecture
 
@@ -32,6 +32,8 @@ flowchart TD
 | Graph and execution | [engine.py](modelmm_platform/engine.py) | Trusted manifest, typed arguments, ordered dependencies, typed conditional edges, terminal state and transactional claims |
 | Domain tools | [workflows.py](modelmm_platform/workflows.py) | Versioned `Tool` entries with input/output types, effect classification and callable handlers |
 | Checkpoint screening | [screening.py](modelmm_platform/screening.py), [screening_example.py](modelmm_platform/screening_example.py) | Versioned development-only scenario, cost reservations, shared-family comparison, decision policy and two generated exercises |
+| Agent loop | [agent.py](modelmm_platform/agent.py), [agent_example.py](modelmm_platform/agent_example.py) | Model-chosen read tools, argument checks, evidence ids, limits and named stop reasons |
+| Model routing | [models.py](modelmm_platform/models.py) | `Backend` contract, capability and cost routing, fallback, and an OpenAI-compatible tool-calling adapter |
 | Retrieval | [knowledge.py](modelmm_platform/knowledge.py) | `Knowledge.search` contract and namespace-scoped SQLite lexical retrieval, with optional one-hop linked evidence |
 | Optional interoperability | [mcp_adapter.py](modelmm_platform/mcp_adapter.py) | Local stdio client and server through the upstream MCP SDK. The allowlisted named read tool has its own input/output validation. |
 | Model provider | [providers.py](modelmm_platform/providers.py) | Existing fine-tuning specialists can receive bounded structured advice from an OpenAI-compatible endpoint. |
@@ -110,6 +112,47 @@ The policy stops without a proposal in these cases:
 
 **Continue in the governed runtime.** For a shortlisted checkpoint, set its identifier as `candidate` in a [fine-tuning scenario](MULTI_AGENT.md). It then repeats the development check before the single sealed evaluation. For a training proposal, leave `candidate` unset and record the required attestations. This handoff is manual, and the two runtimes keep separate budgets.
 
+## Run a bounded agent
+
+The `agent` template lets a model choose which read tool to call next. The example answers questions about screening budgets and access policy. It then waits for a review before saving the answer.
+
+```mermaid
+flowchart TD
+  A["Question and token budget"] --> B["Route to an eligible model"]
+  B --> C["Model picks one tool"]
+  C --> D["Check allowlist and arguments"]
+  D -->|"result or error"| B
+  C -->|"finish"| E["Check cited evidence ids"]
+  E -->|"rejected"| B
+  E --> F["save-answer: approval"]
+```
+
+```sh
+python -m modelmm_platform.graph_cli --directory agent-demo start --template agent
+python -m modelmm_platform.graph_cli --directory agent-demo drain RUN_ID
+python -m modelmm_platform.agent_eval
+```
+
+By default this uses two offline stand-ins. They are fixed rules that return tool calls in the same shape as a model, with example prices. They show how the loop behaves and say nothing about model quality.
+
+Every run ends with one status:
+
+| Status | Meaning |
+| --- | --- |
+| `answered` | The answer cites evidence ids from successful calls. |
+| `abstained` | The model reported that the tools cannot answer. |
+| `budget_exhausted` | The next request could exceed the token or cost budget. |
+| `models_unavailable` | Every model failed, or made two mistakes in a row. |
+| `no_progress`, `step_limit`, `deadline`, `context_limit` | A loop, request, time or context limit was reached. |
+
+Set `simulate_outage` to `true` in the input to see a fallback. Set `token_budget` to `500` to see a budget stop.
+
+**Use real models.** Copy [models.example.json](models.example.json), edit it, and set `MODELMM_MODELS` to its path. The file names the environment variable that holds each key and never contains the key. Prices are micro-USD per 1,000 tokens and are your own figures. The question and tool results are sent to the configured endpoint. A network failure moves the run to the next model and keeps the failed request's full reservation, because the provider may still bill it. No live endpoint has been qualified. Run `agent_eval --repeat 5` against yours first.
+
+**Add a tool.** Wrap a read-only `engine.Tool` in `AgentTool` with a description, and pass it to `Agent`. Write tools are refused. Put each effect in a later workflow step, as `save-answer` does. The prompt, model list, tool versions and limits are part of the tool version, so a run cannot resume after they change.
+
+The citation check confirms that the cited evidence exists. It does not prove that the evidence supports the answer, so the reviewer sees both. The whole loop is one workflow step, so an interrupted investigation must be reconciled and started again.
+
 ### MCP
 
 Install with `python -m pip install '.[mcp]'`. Use `graph_cli --mcp start --template knowledge` and `graph_cli --mcp drain RUN_ID`. The graph keeps the MCP adapter version in its digest. The tool server can also run as a separate stdio process with `python -m modelmm_platform.mcp_adapter server PATH` for a compatible host. The client initializes the session, discovers the tool, checks fields and validates the structured response before the workflow consumes it. The example does not auto-authorize discovered tools or expose remote HTTP MCP.
@@ -137,7 +180,7 @@ Read scopes apply to the entire configured workspace. Operate separate workbench
 | Symptom | Check |
 | --- | --- |
 | The workflow is waiting | Check for a pending approval or a running worker. Refresh before reviewing. |
-| Digest mismatch | Resume with the same graph and versioned registry. Start a new run for changed tool contracts. |
+| Digest mismatch | Resume with the same graph, model file and versioned registry. Start a new run for changed tool contracts. |
 | Worker interrupted | Check the external result and stop verification before using `reconcile`. Automatic replay of a possibly completed effect is intentionally unavailable. |
 | MCP response not accepted | Install the pinned optional extra, confirm the configured server, and inspect schema and version. |
 | Console returns 401 or 403 | Use the correct workspace token and operation capability. |

@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 from . import engine
 from .academy import LESSONS
+from .models import models_from_env
 from .telemetry import trace
 from .workflows import DEFAULTS, TEMPLATES, screening_ledger, tool_registry
 
@@ -25,11 +26,12 @@ MAX_REQUEST = 32768
 @dataclass
 class Runtime:
     directory: Path
+    models: tuple | None = None
 
     def __post_init__(self):
         self.directory.mkdir(parents=True, exist_ok=True)
         self.db = self.directory / "workflows.sqlite"
-        self.registry = tool_registry(self.directory / "artifacts")
+        self.registry = tool_registry(self.directory / "artifacts", models=self.models)
         self.projects = screening_ledger(self.directory / "artifacts")
 
 
@@ -262,6 +264,14 @@ function draw(report){
     const block=item(details,"details","");
     item(block,"summary",node.node+"  /  "+node.tool+"  /  "+node.status);
     item(block,"p","Dependencies: "+(node.after.join(", ")||"start")+" · Attempts: "+node.attempts);
+    if(node.result&&node.result.usage){
+      const use=node.result.usage;
+      item(block,"p","Outcome: "+node.result.status+" · Model requests: "+use.model_requests+" · Tokens: "+
+        (use.input_tokens+use.output_tokens)+" of "+use.token_budget+(use.estimated?" (partly estimated)":"")+
+        " · Cost: $"+(use.cost_microusd/1e6).toFixed(6));
+      for(const step of node.result.steps)item(block,"p",step.model+" · "+(step.outcome||step.calls.map(
+        call=>call.tool+" "+call.outcome+(call.evidence?" "+call.evidence:"")).join(", "))+" · "+step.elapsed_ms+" ms");
+    }
     if(node.result!==null)item(block,"pre",JSON.stringify(node.result,null,2));
     if(node.status==="await_review"){
       block.open=true;item(block,"pre",JSON.stringify(node.request_preview,null,2));
@@ -306,7 +316,11 @@ def main():
             parser.error("Tokens must be at least 24 visible ASCII characters")
     if not operator or operator == reader:
         parser.error("Configure MODELMM_OPERATOR_TOKEN and a different optional reader token")
-    with ThreadingHTTPServer((args.bind, args.port), handler(Runtime(Path(args.directory)), operator, reader)) as server:
+    try:
+        runtime = Runtime(Path(args.directory), models_from_env())
+    except (OSError, TypeError, ValueError) as exc:
+        parser.error(str(exc))
+    with ThreadingHTTPServer((args.bind, args.port), handler(runtime, operator, reader)) as server:
         print(f"ModelMM workbench, port {server.server_port}", flush=True)
         server.serve_forever()
 
