@@ -5,14 +5,34 @@
 | 1 · Audit | Re-run the 20 baseline tests, synthetic demo, CPU training and six workflow cases. Prioritize unsafe side effects and reuse over additional agent roles. | Baseline verified |
 | 2 · Target | Document researched trade-offs and decisions in [RESEARCH.md](RESEARCH.md). Freeze an independently testable local scope. | Implemented |
 | 3 · Core | Typed tools, declarative dependency graph, persistent runs, approval, retry, cancellation, audit and recovery. | Implemented and tested locally |
-| 4 · Examples | Preserve real CPU and synthetic fine-tuning. Exercise new core with knowledge and review flows. | Two new domains verified. Flagship migration planned. |
-| 5 · Learning | Side-by-side concept and run views, graph, inspectable outputs, interview prompts and exercises. | Two live labs plus existing fine-tuning labs |
+| 4 · Examples | Preserve real CPU and synthetic fine-tuning. Exercise new core with knowledge and review flows. | Two new domains verified. Checkpoint screening, the first flagship stage, now runs on the engine. |
+| 5 · Learning | Side-by-side concept and run views, graph, inspectable outputs, interview prompts and exercises. | Four live workbench labs plus existing fine-tuning labs |
 | 6 · Hardening | Token-scoped REST, local trace export, namespace isolation and concurrent claims. Docker template and production boundary docs. | Tested locally. Docker and hosted deployment unqualified. |
 | 7 · Review | Assess architecture, learning, adoption and security against the release scope. | See review below |
+| 8 · Checkpoint screening | Compare existing checkpoints on shared development families before proposing training. Record evidence, resource estimate and reason. | Implemented and tested locally on generated data. See below. |
+
+## Checkpoint screening increment
+
+**Verified locally with automated tests**
+
+- A sufficient checkpoint is shortlisted and no training is proposed. A measured gap leads to a training proposal that starts nothing.
+- All checkpoints are scored on the same baseline tasks and families, using the existing paired statistics. Retention, critical-failure and latency gates exclude a checkpoint whatever its quality gain.
+- A stale approval or withdrawn budget stops the step before inference and reserves nothing. Both are checked again before a training proposal is recorded.
+- A failed evaluator keeps its cost reserved and produces no decision or proposal.
+- Scenarios have no sealed or training field. The generated sealed families never appear in requests, run state or records.
+- The original CLI, governed platform, CPU reference and six-case benchmark still pass.
+
+**Remaining**
+
+- The handoff to the governed fine-tuning runtime is manual, and the two runtimes keep separate budgets and scenarios.
+- Dataset generation, validation, training, sealed evaluation and release review still run only in the governed runtime.
+- The best of several checkpoints on one development set is an optimistic estimate. The policy does not correct for multiple comparisons, so sealed evaluation remains the confirmation.
+- Costs are configured units. They are not measured inference or accelerator usage.
+- Real checkpoints, live GPU inference and representative data are untested.
 
 ## Next milestones
 
-1. Carry the flagship lifecycle, with inference-first checkpoint comparison and sealed isolation, through the new generic engine. Verify equivalence before deprecating any old entry point.
+1. Connect the screening decision to the governed scenario with one shared budget. Then carry the remaining flagship stages, with sealed isolation, through the generic engine. Verify equivalence before deprecating any old entry point.
 2. Integrate an externally isolated trainer with explicit scoped credentials and cancel/reconcile operations. Add public or generated coverage and leakage fixtures and validate a real LoRA run.
 3. Qualify enterprise authentication, protected artifact storage and tenant policies, distributed orchestration and OpenTelemetry collection. Fail load and recovery tests before enabling real workloads.
 4. Extend the tested local MCP example to remote transport only after selecting an interoperability target and identity model. Keep discovery and authorization separate.
@@ -23,7 +43,7 @@
 
 | Perspective | Evidence and remaining gaps |
 | --- | --- |
-| Architecture | A new pluggable graph is exercised by two domains. It deliberately leaves specialized fine-tuning invariants in their existing runtime until an equivalence suite exists. |
-| Learner | Live examples surface a cited answer, intentional abstention, and an approval-gated export. Later lessons should add model routing and larger failure scenarios as they become runnable. |
+| Architecture | A pluggable graph is exercised by two domains and by checkpoint screening. It deliberately leaves the training, sealed evaluation and release invariants in their existing runtime until an equivalence suite exists. |
+| Learner | Live examples surface a cited answer, intentional abstention, an approval-gated export, and two screening decisions with failure exercises. Later lessons should add model routing and larger failure scenarios as they become runnable. |
 | Startup | A packaged CLI, API, adapter contracts and deployment files are available. Run the local CPU example before budgeting accelerator work. Distributed execution and live provider isolation need an adoption pilot. |
 | Enterprise security | Auth roles, stale review rejection, namespace retrieval, double-claim prevention and trace minimization have tests. Workspace tokens are shared role identities. SSO, authorization per project and network isolation require enterprise infrastructure. |

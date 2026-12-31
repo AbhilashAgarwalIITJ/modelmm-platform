@@ -12,9 +12,9 @@ printf '%s\n' "$MODELMM_OPERATOR_TOKEN"
 python -m modelmm_platform.workbench
 ```
 
-Open http://127.0.0.1:8100. Enter the token, select **knowledge** or **review**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
+Open http://127.0.0.1:8100. Enter the token, select **knowledge**, **review**, **screen-sufficient** or **screen-gap**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
 
-The workbench accepts the two bundled templates. Trusted extension authors can load a custom graph from disk through the CLI or embed the runtime in a service. Installing the package adds the `modelmm-graph` and `modelmm-workbench` commands.
+The workbench accepts the four bundled templates. Trusted extension authors can load a custom graph from disk through the CLI or embed the runtime in a service. Installing the package adds the `modelmm-graph` and `modelmm-workbench` commands.
 
 ## Architecture
 
@@ -31,6 +31,7 @@ flowchart TD
 | --- | --- | --- |
 | Graph and execution | [engine.py](modelmm_platform/engine.py) | Trusted manifest, typed arguments, ordered dependencies, typed conditional edges, terminal state and transactional claims |
 | Domain tools | [workflows.py](modelmm_platform/workflows.py) | Versioned `Tool` entries with input/output types, effect classification and callable handlers |
+| Checkpoint screening | [screening.py](modelmm_platform/screening.py), [screening_example.py](modelmm_platform/screening_example.py) | Versioned development-only scenario, cost reservations, shared-family comparison, decision policy and two generated exercises |
 | Retrieval | [knowledge.py](modelmm_platform/knowledge.py) | `Knowledge.search` contract and namespace-scoped SQLite lexical retrieval, with optional one-hop linked evidence |
 | Optional interoperability | [mcp_adapter.py](modelmm_platform/mcp_adapter.py) | Local stdio client and server through the upstream MCP SDK. The allowlisted named read tool has its own input/output validation. |
 | Model provider | [providers.py](modelmm_platform/providers.py) | Existing fine-tuning specialists can receive bounded structured advice from an OpenAI-compatible endpoint. |
@@ -61,6 +62,54 @@ python -m modelmm_platform.graph_cli review RUN_ID export approve \
 python -m modelmm_platform.graph_cli drain RUN_ID
 ```
 
+## Screen checkpoints before training
+
+Both screening exercises run the same graph on generated ticket-routing tasks. Inference and scoring are real and run on a CPU. The "existing" checkpoints are small linear models fitted when the workspace is created.
+
+```mermaid
+flowchart TD
+  A["estimate: scope and cost"] --> B["compare: approval, reserve, inference"]
+  B --> C["decide: gates and gap"]
+  C -->|"target met"| D["shortlist: approval"]
+  C -->|"measured gap"| E["propose-training: approval"]
+  C -->|"otherwise"| F["stop with a reason"]
+```
+
+| Exercise | Evidence | Next decision |
+| --- | --- | --- |
+| `screen-sufficient` | The broad checkpoint reaches the target and passes every gate. | Shortlist it. No training is proposed. |
+| `screen-gap` | The narrow checkpoint is safe but below target. The forgetful one scores well but fails retention and critical-failure gates. | Propose training, with the measured gap and cost. |
+
+```sh
+python -m modelmm_platform.graph_cli --directory screening-demo start --template screen-gap
+python -m modelmm_platform.graph_cli --directory screening-demo drain RUN_ID
+python -m modelmm_platform.graph_cli --directory screening-demo review RUN_ID compare approve \
+  --digest REQUEST_DIGEST --reason "Reviewed families and cost"
+python -m modelmm_platform.graph_cli --directory screening-demo drain RUN_ID
+```
+
+Copy `run` and the `request_digest` of the waiting node from the printed JSON. Review `propose-training` or `shortlist` in the same way, then drain again. The record is saved as `artifacts/screening-<digest>.json` with the evidence, the resource estimate and the reason. An approved proposal does not start training or use sealed data.
+
+To test an approval that no longer holds, approve `compare`, revise the budget, and then drain:
+
+```sh
+python -m modelmm_platform.graph_cli --directory screening-demo project screen-gap
+python -m modelmm_platform.graph_cli --directory screening-demo budget screen-gap 0 \
+  --revision 1 --reason "Budget withdrawn"
+```
+
+Any scenario revision makes earlier approvals stale. The failed step reports `BudgetWithdrawn` or `StaleApproval` in its trace, runs no inference and reserves nothing. Start a new run to use the revised scenario. Spending accumulates across runs in a project. Once inference starts, its cost stays reserved even if the evaluator fails.
+
+The policy stops without a proposal in these cases:
+
+- `collect_evidence`: a category has too few families.
+- `retain_baseline`: the baseline already meets the target.
+- `hold`: the gap is smaller than `min_gain`, or training is unaffordable.
+
+**Use your own checkpoints.** Call `screening_ledger(root).configure(project, scenario, actor, reason)` with the fields in `screening.FIELDS`. Then pass `tool_registry(root, evaluator=..., evaluator_version=...)` a function that follows the `development` [adapter contract](README.md#connect-your-tools). Change the version whenever the evaluator changes. Each checkpoint must return the same baseline tasks and cover every listed family. A scenario has no field for training or sealed families. List development families only, because the platform cannot tell what a family name refers to.
+
+**Continue in the governed runtime.** For a shortlisted checkpoint, set its identifier as `candidate` in a [fine-tuning scenario](MULTI_AGENT.md). It then repeats the development check before the single sealed evaluation. For a training proposal, leave `candidate` unset and record the required attestations. This handoff is manual, and the two runtimes keep separate budgets.
+
 ### MCP
 
 Install with `python -m pip install '.[mcp]'`. Use `graph_cli --mcp start --template knowledge` and `graph_cli --mcp drain RUN_ID`. The graph keeps the MCP adapter version in its digest. The tool server can also run as a separate stdio process with `python -m modelmm_platform.mcp_adapter server PATH` for a compatible host. The client initializes the session, discovers the tool, checks fields and validates the structured response before the workflow consumes it. The example does not auto-authorize discovered tools or expose remote HTTP MCP.
@@ -77,6 +126,8 @@ Use `Authorization: Bearer <token>`. Requests with bodies use `Content-Type: app
 | POST `/api/v1/runs/{run}/step` | `{}` to claim and run one eligible node |
 | POST `/api/v1/runs/{run}/review` | `{"node":"export","approve":true,"reason":"Reviewed scope","digest":"..."}` |
 | POST `/api/v1/runs/{run}/cancel` | `{}` to stop unscheduled nodes |
+| GET `/api/v1/projects/{project}` | Screening scenario, revision history and resources |
+| POST `/api/v1/projects/{project}/budget` | `{"budget":0,"reason":"Withdrawn","revision":1}` to append a scenario revision |
 | GET `/api/v1/runs/{run}/trace` | OTLP JSON with validated IDs, event timing and outcomes. Payload and review text are excluded. |
 
 Read scopes apply to the entire configured workspace. Operate separate workbench processes, backing directories and credentials for teams that must not share records. This is workspace-level isolation, not per-user tenant authorization.
@@ -90,6 +141,7 @@ Read scopes apply to the entire configured workspace. Operate separate workbench
 | Worker interrupted | Check the external result and stop verification before using `reconcile`. Automatic replay of a possibly completed effect is intentionally unavailable. |
 | MCP response not accepted | Install the pinned optional extra, confirm the configured server, and inspect schema and version. |
 | Console returns 401 or 403 | Use the correct workspace token and operation capability. |
+| Screening step failed | Read the error in the trace. `StaleApproval` and `BudgetWithdrawn` need a new run after checking the project. For other errors, check the evaluator. |
 | No knowledge answer | Inspect retrieval output before changing the model. Try a query using terminology in the example corpus. |
 
 ## Glossary

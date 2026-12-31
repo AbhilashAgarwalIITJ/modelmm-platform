@@ -5,7 +5,7 @@ from pathlib import Path
 
 from . import engine
 from .telemetry import trace
-from .workflows import DEFAULTS, TEMPLATES, tool_registry
+from .workflows import DEFAULTS, TEMPLATES, screening_ledger, tool_registry
 
 
 def main():
@@ -28,6 +28,12 @@ def main():
         if operation == "review":
             child.add_argument("decision", choices=("approve", "reject"))
             child.add_argument("--digest", required=True)
+    commands.add_parser("project", help="Inspect a screening project").add_argument("project")
+    budget = commands.add_parser("budget", help="Revise a screening budget. Earlier approvals become stale.")
+    budget.add_argument("project")
+    budget.add_argument("units", type=int)
+    budget.add_argument("--revision", type=int, required=True)
+    budget.add_argument("--reason", required=True)
     args = parser.parse_args()
     folder = Path(args.directory).resolve()
     registry = tool_registry(folder / "artifacts")
@@ -37,6 +43,13 @@ def main():
     ledger = folder / "workflows.sqlite"
     name = args.command
     try:
+        if name in {"project", "budget"}:
+            projects = screening_ledger(folder / "artifacts")
+            if name == "budget":
+                projects.set_budget(args.project, args.units, "operator", args.reason,
+                                    expected_revision=args.revision)
+            print(json.dumps(projects.report(args.project), indent=2))
+            return
         if name == "start":
             spec = (TEMPLATES[args.template] if args.template
                     else json.loads(args.workflow.read_text(encoding="utf-8")))
