@@ -16,6 +16,7 @@ screening-demo/
 agent-demo/
 data-demo/
 tune-demo/
+team-demo/
 *.egg-info/
 build/
 dist/

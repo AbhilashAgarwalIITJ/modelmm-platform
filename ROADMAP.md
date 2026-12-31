@@ -14,6 +14,7 @@
 | 10 · Dataset quality | Target validation, near-copy search, development leakage, behavior coverage and a reviewed cleaning step. | Implemented and tested locally on generated data with planted defects. Paraphrases are not detected. |
 | 11 · Lifecycle on the engine | Screening, data checks, recipe choice, training, development, one sealed evaluation and release review in one run. | Implemented and tested. Results match the original runtime on the CPU reference. No GPU trainer tested. |
 | 12 · Memory and privacy | Namespaced working, episodic and semantic memory, overlap-and-recency recall, consolidation, compression, and identifier redaction wired into the agent. | Implemented and tested locally. Redaction is pattern-based. |
+| 13 · Multi-agent team | Trigger-based specialist selection, parallel scoped investigation and disagreement-preserving verdicts over the agent loop. | Implemented and tested locally with scripted models. |
 
 ## Agent loop increment
 
