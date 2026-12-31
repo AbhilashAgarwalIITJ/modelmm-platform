@@ -1,0 +1,123 @@
+1
+00:00:00,000 --> 00:00:06,000
+Hi.
+
+2
+00:00:06,000 --> 00:00:12,000
+I'm sharing a project called ModelMM.
+
+3
+00:00:12,000 --> 00:00:18,000
+Working across agentic AI, I kept hitting the same gap: concepts are everywhere, but a realistic system that shows how they fit together is rare.
+
+4
+00:00:18,000 --> 00:00:22,500
+ModelMM has three goals.
+
+5
+00:00:22,500 --> 00:00:27,000
+Learn modern agentic architecture beside working code.
+
+6
+00:00:27,000 --> 00:00:31,500
+Build your own agents and workflows on typed interfaces.
+
+7
+00:00:31,500 --> 00:00:36,000
+And adopt reusable components for a real product.
+
+8
+00:00:36,000 --> 00:00:47,000
+At the core is one typed workflow engine: declarative graphs with approvals, transactional claims, read-only retries and cancellation.
+
+9
+00:00:47,000 --> 00:00:58,000
+Around it sit pluggable layers for agents, tools, memory, knowledge, models, evaluation, governance and telemetry.
+
+10
+00:00:58,000 --> 00:01:04,000
+Agents run a bounded loop: the model picks a tool, reads the result, and decides what's next.
+
+11
+00:01:04,000 --> 00:01:10,000
+Requests route to the cheapest capable model and fall back on failure.
+
+12
+00:01:10,000 --> 00:01:16,000
+Token, cost, step and time budgets stop a run and say why.
+
+13
+00:01:16,000 --> 00:01:22,000
+Invalid calls and answers without citations go back for correction.
+
+14
+00:01:22,000 --> 00:01:29,333
+Sensitive actions wait for a human approval that is bound to the exact request, so a stale approval can't be replayed.
+
+15
+00:01:29,333 --> 00:01:36,667
+Memory is scoped and identifiers are redacted before anything reaches a model.
+
+16
+00:01:36,667 --> 00:01:44,000
+Sealed evaluation data is used once, and every decision is written to an audit trail.
+
+17
+00:01:44,000 --> 00:01:50,000
+Here's the flagship workflow running.
+
+18
+00:01:50,000 --> 00:01:56,000
+We screen existing checkpoints first.
+
+19
+00:01:56,000 --> 00:02:02,000
+Only a measured gap, on data we've checked for duplicates and leakage, justifies training.
+
+20
+00:02:02,000 --> 00:02:08,000
+We develop, run a single sealed evaluation, and gate release on retention and critical-failure checks.
+
+21
+00:02:08,000 --> 00:02:18,000
+Reliability is in the failures, so the workbench lets you trigger them: a stale approval, a model outage that forces a fallback, a withdrawn budget, a failed development run whose cost still counts.
+
+22
+00:02:18,000 --> 00:02:28,000
+Each one stops cleanly and tells you why.
+
+23
+00:02:28,000 --> 00:02:38,000
+For learners, every concept links to its source, its demo and its tests, with the trade-offs and failure modes spelled out, plus scenario questions and senior-level answers.
+
+24
+00:02:38,000 --> 00:02:48,000
+It's a strong base for interview prep and capstone projects.
+
+25
+00:02:48,000 --> 00:02:58,000
+For startups and teams, clone it and run offline, then plug your own models, knowledge and trainer in behind typed contracts.
+
+26
+00:02:58,000 --> 00:03:08,000
+The guardrails — approvals, budgets, scoped tools, one sealed evaluation — stay in place as you extend it.
+
+27
+00:03:08,000 --> 00:03:17,000
+One honest note: this is a reference platform, not a hardened production system.
+
+28
+00:03:17,000 --> 00:03:26,000
+The bundled models and data are generated stand-ins, and SSO, tenant isolation, distributed execution and hosted deployment are documented as the work you'd add.
+
+29
+00:03:26,000 --> 00:03:31,333
+If this is useful, explore the repo, try the workbench, and open an issue or a pull request.
+
+30
+00:03:31,333 --> 00:03:36,667
+I'd love suggestions for new enterprise reference use cases.
+
+31
+00:03:36,667 --> 00:03:42,000
+Thanks for watching.

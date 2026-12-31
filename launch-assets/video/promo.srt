@@ -1,0 +1,31 @@
+1
+00:00:00,400 --> 00:00:03,365
+There is plenty explaining agentic AI concepts.
+
+2
+00:00:03,645 --> 00:00:06,632
+There is very little that lets you watch them run together.
+
+3
+00:00:10,400 --> 00:00:18,507
+ModelMM is an open platform where orchestration, tools, memory, evaluation and governance combine in one workflow.
+
+4
+00:00:22,400 --> 00:00:28,821
+Its flagship is the fine-tuning lifecycle: compare the checkpoints you already have before you pay to train.
+
+5
+00:00:34,400 --> 00:00:42,272
+It runs offline, with no GPU or paid API for the examples, and it is covered by a hundred and eleven tests.
+
+6
+00:00:46,400 --> 00:00:49,365
+Learn it, build on it, or adopt it for your product.
+
+7
+00:00:49,645 --> 00:00:50,861
+It's open source.
+
+8
+00:00:51,141 --> 00:00:52,635
+Clone it and try it today.
