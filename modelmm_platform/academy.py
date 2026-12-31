@@ -99,4 +99,18 @@ LESSONS = {
         "exercise": "Pass a trainer that damages retention and follow the diagnosis into the next recipe recommendation.",
         "source": "modelmm_platform/lifecycle.py",
     },
+    "team": {
+        "title": "A supervised team of agents",
+        "concept": "Dynamic specialist selection, parallel investigation and disagreement resolution",
+        "why": "Different questions need different expertise, and a recorded disagreement is safer than a false consensus.",
+        "when": "Use when a question spans areas with different tools and a single prompt would blur them.",
+        "avoid": "One agent is simpler and cheaper when the tools and reasoning are uniform.",
+        "io": "Input is a question and a token budget. Output is a verdict, the specialists consulted, and each report with its evidence.",
+        "failure": "Ask a budget-only question. The router consults fewer specialists. Ask one that splits them and see the contested verdict.",
+        "production": "Give each specialist its own tools and data scope. Decide who breaks a tie and record it.",
+        "question": "When do multiple agents help, and how do you handle disagreement?",
+        "answer": "Use them for independent expertise or parallel coverage. Measure the benefit, keep each agent scoped, and preserve dissent for a human rather than forcing a vote.",
+        "exercise": "Add a third specialist with its own trigger and tool, and find a question that makes all three disagree.",
+        "source": "modelmm_platform/team.py",
+    },
 }
