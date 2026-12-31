@@ -254,7 +254,7 @@ def check_artifact(obj):
     return obj
 
 
-def execute(path):
+def execute(path, *, guard=None):
     with database(path) as db:
         plan = next_step(db)
         if plan["status"] != "ready":
@@ -265,6 +265,8 @@ def execute(path):
         require(action["signature"] == fingerprint(spec)
                 and action["revision"] == revision, "Approval is stale")
         require(spent + action["cost"] <= spec["budget"], "Insufficient budget")
+        if guard is not None:
+            guard(db, action)
         adapter = spec["tools"][kind]
         candidate = spec.get("candidate") or done.get("train", {}).get("candidate")
         request = {"action": kind, "action_id": action["id"], "baseline": spec["baseline"],
