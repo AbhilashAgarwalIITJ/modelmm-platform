@@ -21,6 +21,7 @@ def main():
     start.add_argument("--input", type=Path)
     for operation in ("step", "drain", "status", "cancel", "trace"):
         commands.add_parser(operation).add_argument("run")
+    commands.add_parser("metrics", help="Aggregate metrics across runs").add_argument("run", nargs="+")
     for operation in ("review", "reconcile"):
         child = commands.add_parser(operation)
         child.add_argument("run")
@@ -53,6 +54,10 @@ def main():
                 projects.set_budget(args.project, args.units, "operator", args.reason,
                                     expected_revision=args.revision)
             print(json.dumps(projects.report(args.project), indent=2))
+            return
+        if name == "metrics":
+            from .metrics import report
+            print(json.dumps(report([engine.snapshot(ledger, one, registry) for one in args.run]), indent=2))
             return
         if name == "start":
             spec = (TEMPLATES[args.template] if args.template
