@@ -1,0 +1,31 @@
+"""Executable curriculum mapped to the workflow console."""
+LESSONS = {
+    "knowledge": {
+        "title": "Grounded research assistant",
+        "concept": "Retrieval, evidence provenance and conditional routing",
+        "why": "Get relevant policy text before answering and stop when the source provides no evidence.",
+        "when": "Use for bounded questions with a curated, access-controlled policy corpus.",
+        "avoid": "A lexical lookup is insufficient when semantic recall or conflicting policies dominate.",
+        "io": "Input is a policy question. Output is an extractive answer with source IDs, or a skipped answer.",
+        "failure": "Try a query such as 'heliosphere'. Retrieval succeeds with zero matches and the graph skips answering.",
+        "production": "Apply source access before ranking. Version and expire content, measure retrieval recall, and calibrate citation checks.",
+        "question": "How would you evaluate a grounded assistant before rollout?",
+        "answer": "Measure source recall and answer grounding separately. Check abstention on unanswerable cases and ensure retrieval respects the requested identity.",
+        "exercise": "Add a delegated lookup backend that implements Knowledge, then compare recall and citations on the same queries.",
+        "source": "modelmm_platform/knowledge.py",
+    },
+    "review": {
+        "title": "Human-governed code review",
+        "concept": "Fan-out, typed handoffs, dependency-aware joins and tool approval",
+        "why": "Analyze structure and style independently, then review the combined report before writing it.",
+        "when": "Use when subtasks are independent and a side effect requires explicit authorization.",
+        "avoid": "A direct function is simpler for a single read-only check.",
+        "io": "Input is Python source. Output is a report with finding types and line numbers plus an optional approved artifact.",
+        "failure": "Reject export. The report remains inspectable and no artifact appears. Invalid syntax yields a finding instead of executing source.",
+        "production": "Scope tool identities, apply resource limits and treat incoming code as data. Reconcile interrupted writes before resuming.",
+        "question": "A worker crashed after invoking a tool. Should another worker retry?",
+        "answer": "First establish whether the external effect took place. Reconcile against a durable idempotency key. Automatic retries are safe only with a known failure and an idempotent contract.",
+        "exercise": "Run two independent steps concurrently, inspect the trace, then review one final export.",
+        "source": "modelmm_platform/engine.py",
+    },
+}

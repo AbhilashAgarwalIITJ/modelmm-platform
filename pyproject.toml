@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modelmm-platform"
+version = "0.3.0"
+description = "Human-governed agentic workflow reference platform"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp==1.29.0"]
+
+[project.scripts]
+modelmm-graph = "modelmm_platform.graph_cli:main"
+modelmm-workbench = "modelmm_platform.workbench:main"
+
+[tool.setuptools]
+packages = ["modelmm_platform"]
+py-modules = ["modelmm", "demo", "llm_planner"]
