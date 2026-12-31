@@ -20,12 +20,12 @@ from .web import render
 CLASSES = ("billing", "account", "technical")
 
 
-def corpus():
+def corpus(phases=("train", "development", "sealed")):
     signals = {"billing": ("invoice", "refund", "charge"),
                "account": ("password", "login", "profile"),
                "technical": ("crash", "error", "install")}
     partitions = {}
-    for phase in ("train", "development", "sealed"):
+    for phase in phases:
         rows = []
         for label, terms in signals.items():
             for family in range(5):

@@ -1,11 +1,12 @@
 # ModelMM
 
-**A reference platform for building and learning human-governed agentic workflows.** The flagship application is LLM fine-tuning and release evaluation. Two additional reference workflows show how to reuse the generic engine for knowledge retrieval and supervised code review.
+**A reference platform for building and learning human-governed agentic workflows.** The flagship application is LLM fine-tuning and release evaluation. Its first stage, screening existing checkpoints before proposing training, runs on the generic engine. Two additional reference workflows show how to reuse that engine for knowledge retrieval and supervised code review.
 
 | Start here | Run or read |
 | --- | --- |
 | Explore concepts beside a live execution trace | [Architecture Workbench](PLATFORM.md) |
 | Connect your own tools or define a graph | [Developer and adoption guide](PLATFORM.md#use-it-in-a-product) |
+| Screen existing checkpoints before training | [Checkpoint screening](PLATFORM.md#screen-checkpoints-before-training) |
 | Try the fine-tuning lifecycle | [Fine-tuning and evaluation guide](MULTI_AGENT.md) |
 | Prepare for a senior architecture interview | [Interview handbook](INTERVIEW.md) |
 | Verify which capabilities are tested | [Coverage matrix](COVERAGE.md) and [Research and decisions](RESEARCH.md) |
