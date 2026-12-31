@@ -11,6 +11,7 @@
 | 7 · Review | Assess architecture, learning, adoption and security against the release scope. | See review below |
 | 8 · Checkpoint screening | Compare existing checkpoints on shared development families before proposing training. Record evidence, resource estimate and reason. | Implemented and tested locally on generated data. See below. |
 | 9 · Agent loop | Model-chosen read tools with routing, fallback, token and cost budgets, grounded termination and an evaluation set. | Implemented and tested offline with scripted models and a local HTTP endpoint. No live model qualified. |
+| 10 · Dataset quality | Target validation, near-copy search, development leakage, behavior coverage and a reviewed cleaning step. | Implemented and tested locally on generated data with planted defects. Paraphrases are not detected. |
 
 ## Agent loop increment
 
