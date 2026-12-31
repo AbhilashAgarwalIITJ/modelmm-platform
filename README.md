@@ -12,7 +12,14 @@ Start with [the multi-agent platform guide](MULTI_AGENT.md). Specialist agents c
 python -m modelmm_platform demo
 ```
 
-The original single-operator CLI and tool contract are documented below. Use a separate database for each multi-agent project.
+To run a real CPU training and evaluation example or grade the workflow itself:
+
+```sh
+python -m modelmm_platform reference --approve-example
+python -m modelmm_platform benchmark
+```
+
+Follow the [architecture learning labs](LEARN.md), or connect a team workflow using the [platform guide](MULTI_AGENT.md). The original single-operator CLI and tool contract are documented below. Use a separate database for each multi-agent project.
 
 ## Original CLI quickstart
 

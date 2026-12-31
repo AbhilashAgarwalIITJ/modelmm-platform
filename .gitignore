@@ -5,3 +5,8 @@ demo-output/
 
 platform-demo/
 review-demo/
+reference-run/
+benchmark-output/
+learn-agent/
+learn-evals/
+learn-cpu/

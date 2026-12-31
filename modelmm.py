@@ -254,6 +254,20 @@ def check_artifact(obj):
     return obj
 
 
+def tool_request(action, spec, done):
+    kind = action["kind"]
+    candidate = spec.get("candidate") or done.get("train", {}).get("candidate")
+    family_scope = kind if kind in {"development", "sealed"} else "train"
+    request = {"action": kind, "action_id": action["id"], "baseline": spec["baseline"],
+               "candidate": candidate, "revision": action["revision"],
+               "families": spec["families"][family_scope]}
+    if kind in {"validate", "train"}:
+        request["dataset"] = done["generate"]["dataset"]
+    if kind == "train":
+        request["validation"] = done["validate"]["validation"]
+    return request
+
+
 def execute(path, *, guard=None):
     with database(path) as db:
         plan = next_step(db)
@@ -265,18 +279,13 @@ def execute(path, *, guard=None):
         require(action["signature"] == fingerprint(spec)
                 and action["revision"] == revision, "Approval is stale")
         require(spent + action["cost"] <= spec["budget"], "Insufficient budget")
+        require(guard is not None or "training_slots" not in spec,
+                "Execute this project through the governed platform worker")
+        adapter = spec["tools"][kind]
         if guard is not None:
             guard(db, action)
-        adapter = spec["tools"][kind]
-        candidate = spec.get("candidate") or done.get("train", {}).get("candidate")
-        request = {"action": kind, "action_id": action["id"], "baseline": spec["baseline"],
-                   "candidate": candidate, "revision": revision}
-        family_scope = kind if kind in {"development", "sealed"} else "train"
-        request["families"] = spec["families"][family_scope]
-        if kind in {"validate", "train"}:
-            request["dataset"] = done["generate"]["dataset"]
-        if kind == "train":
-            request["validation"] = done["validate"]["validation"]
+        request = tool_request(action, spec, done)
+        candidate = request["candidate"]
         db.execute("UPDATE actions SET state='running' WHERE id=?", (action["id"],))
     try:
         process = subprocess.run(adapter["command"], input=encode(request), text=True,
