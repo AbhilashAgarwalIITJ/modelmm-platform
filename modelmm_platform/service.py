@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import datetime, timezone
 import json
+import time
 
 import modelmm as core
 
@@ -108,7 +109,15 @@ def plan(path, provider=None):
         if status == "evidence_requested":
             return {"status": status, "trace": trace_id, "findings": trace}
         proposal = core.propose(db)
-        record(db, revision, "supervisor", "proposal", {"action": proposal["action"], "trace": trace_id})
+        _, spec, history, done, _ = core.context(db)
+        action = history[-1]
+        request = core.tool_request(action, spec, done)
+        preview = {key: value for key, value in request.items() if key != "families"}
+        preview["family_count"] = len(request["families"])
+        preview["cost"] = action["cost"]
+        record(db, revision, "supervisor", "proposal", {
+            "action": action["id"], "trace": trace_id, "request_digest": core.fingerprint(request),
+            "preview": preview})
         return {**proposal, "trace": trace_id}
 
 
@@ -128,7 +137,12 @@ def review(db, action, approve, actor, reason):
 
 
 def worker_guard(db, action):
-    proposal_record(db, action["id"])
+    proposal = proposal_record(db, action["id"])
+    _, spec, _, done, _ = core.context(db)
+    request_digest = proposal["artifact"].get("request_digest")
+    if request_digest is not None:
+        core.require(core.fingerprint(core.tool_request(action, spec, done)) == request_digest,
+                     "Approved tool arguments changed")
     approved = any(event["event"] == "approved" and event["artifact"]["action"] == action["id"]
                    for event in events(db, action["revision"]))
     core.require(approved, "The multi-agent proposal requires a recorded human approval")
@@ -141,12 +155,14 @@ def advance(path, provider=None, *, expected_action=None):
                      "The approved action changed. Reload the dashboard.")
         worker_guard(db, action)
 
+    started = time.monotonic()
     result = core.execute(path, guard=guard)
     if "state" in result:
         with session(path) as db:
             action = next(row for row in core.actions(db) if row["id"] == result["action"])
             record(db, action["revision"], "worker", "tool_completed", {
-                "action": action["id"], "state": result["state"]})
+                "action": action["id"], "state": result["state"],
+                "elapsed_ms": round((time.monotonic() - started) * 1000)})
     return {"execution": result, "next": plan(path, provider)}
 
 

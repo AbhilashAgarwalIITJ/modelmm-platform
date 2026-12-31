@@ -12,32 +12,45 @@ def value(item):
     return escape(str(item))
 
 
-def render(report, token=None):
+def render(report, token=None, review_only=False):
     next_step = report["next"]
     timeline = []
     selected = []
     stats = ""
-    decisions = {
-        (item["artifact"]["action"]): item["artifact"]["trace"]
-        for item in report["events"] if item["event"] == "proposal"
-    }
+    proposals = {item["artifact"]["action"]: item["artifact"]
+                 for item in report["events"] if item["event"] == "proposal"}
+    current = proposals.get(next_step.get("action"), {})
+    preview = current.get("preview")
+    if preview:
+        selected.append(f'<p><strong>Tool request</strong></p><pre>{value(json.dumps(preview, indent=2))}</pre>')
+    latest_trace = next((item["id"] for item in reversed(report["events"])
+                         if item["event"] == "deliberation" and item["revision"] == report["revision"]), None)
     for item in reversed(report["events"]):
         if item["event"] == "deliberation":
             trace = item["artifact"]
-            messages = "".join(
-                f'<li><strong>{value(msg["agent"].title())}</strong> · {value(msg["decision"])} '
-                f'<small>{value(msg["source"])}</small><br>{value(msg["note"])}'
-                f'<br><small>{value(", ".join(msg["evidence"]))}</small></li>'
-                for msg in trace["findings"])
+            messages = []
+            for msg in trace["findings"]:
+                citations = []
+                for reference in msg["evidence"]:
+                    key = reference.removeprefix("evidence:")
+                    attestation = trace["attestations"].get(key) if reference.startswith("evidence:") else None
+                    citations.append(f'<a href="#event-{attestation}">{value(reference)}</a>'
+                                     if attestation else value(reference))
+                messages.append(
+                    f'<li><strong>{value(msg["agent"].title())}</strong> · {value(msg["decision"])} '
+                    f'<small>{value(msg["source"])}</small><br>{value(msg["note"])}'
+                    f'<br><small>{", ".join(citations)}</small></li>')
             card = (f'<details><summary>{value(trace["stage"].title())} · {value(trace["status"].replace("_", " "))}'
                     f' <small>Trace {item["id"]} · Revision {item["revision"]}</small></summary>'
-                    f'<ul class="messages">{messages}</ul></details>')
-            if decisions.get(next_step.get("action")) == item["id"]:
+                    f'<ul class="messages">{"".join(messages)}</ul></details>')
+            if current.get("trace") == item["id"] or (
+                    not current and next_step["status"] == "propose" and trace["status"] == "evidence_requested"
+                    and item["id"] == latest_trace):
                 selected.append(card.replace("<details>", "<details open>", 1))
             else:
                 timeline.append(card)
         else:
-            timeline.append(f'<details><summary>{value(item["event"].replace("_", " ").title())} '
+            timeline.append(f'<details id="event-{item["id"]}"><summary>{value(item["event"].replace("_", " ").title())} '
                             f'<small>{value(item["actor"])} · {item["id"]}</small></summary>'
                             f'<pre>{value(json.dumps(item["artifact"], indent=2))}</pre></details>')
     for row in reversed(report["history"]):
@@ -58,7 +71,7 @@ def render(report, token=None):
         options = {
             "propose": [("plan", "Consult agents")],
             "await_review": [("approve", "Approve"), ("reject", "Reject")],
-            "ready": [("advance", "Run approved tool")],
+            "ready": [] if review_only else [("advance", "Run approved tool")],
             "eligible_for_release_review": [("accept", "Accept for release"), ("retain", "Retain baseline")],
         }.get(status, [])
         if report["release_review"]:
@@ -73,6 +86,8 @@ def render(report, token=None):
     final = report["release_review"]
     status_text = ("Release review · " + final["decision"]) if final else next_step["status"].replace("_", " ")
     audit = '<a href="/api/status">View JSON audit</a>' if token else ""
+    if review_only and next_step["status"] == "ready":
+        controls = "<p>Approved tool is waiting for the worker.</p>"
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ModelMM Decision Workspace</title>
@@ -82,7 +97,7 @@ def render(report, token=None):
 a,small{{color:#abc5b7}}header{{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #315046}}
 header strong{{font-size:24px}}h1{{font-size:clamp(32px,6vw,62px);line-height:1.02;letter-spacing:-.04em}}
 h2{{font-size:21px;margin-top:0}}section,details,.meter{{border:1px solid #315046;border-radius:14px;background:#132621}}
-section{{padding:24px;margin:18px 0}}details{{padding:12px 16px;margin:8px 0}}summary{{cursor:pointer}}
+section{{padding:24px;margin:18px 0}}details{{padding:12px 16px;margin:8px 0}}details:target{{border-color:#b8f282}}summary{{cursor:pointer}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}}.meter{{padding:16px}}
 .gain,.meter b{{display:block;color:#b8f282;font-size:30px;margin:.2em 0}}.gates{{display:flex;flex-wrap:wrap;gap:8px}}
 .gates span{{background:#263e34;border-radius:10px;padding:3px 8px}}.evaluation+.evaluation{{border-top:1px solid #315046;margin-top:18px;padding-top:18px}}
@@ -100,7 +115,7 @@ pre{{white-space:pre-wrap;overflow-wrap:anywhere}}.messages li{{margin:8px 0}}su
 <section><h2>Decision history</h2>{''.join(timeline)}</section></main></html>"""
 
 
-def serve(path, actor, port, provider=None):
+def serve(path, actor, port, provider=None, *, review_only=False):
     token = secrets.token_urlsafe(32)
 
     class Handler(BaseHTTPRequestHandler):
@@ -129,7 +144,7 @@ def serve(path, actor, port, provider=None):
                 if self.path == "/api/status":
                     self.send(200, json.dumps(report).encode(), "application/json")
                 else:
-                    self.send(200, render(report, token).encode())
+                    self.send(200, render(report, token, review_only).encode())
             except (ValueError, OSError):
                 self.send(409, b"Configure a project before serving it.", "text/plain")
 
@@ -162,6 +177,8 @@ def serve(path, actor, port, provider=None):
                 if action == "plan":
                     service.plan(path, provider)
                 if action == "advance":
+                    if review_only:
+                        raise ValueError("This review server does not run tools. Use the worker.")
                     service.advance(path, provider, expected_action=int(data["action"][0]))
                 if action not in {"plan", "advance", "approve", "reject", "accept", "retain"}:
                     raise ValueError("Unknown action")
