@@ -43,6 +43,10 @@ Run `dataset` first and explain why its result is not ready. Then run `finetune`
 
 Run `agent` and open the evidence for a tool call that returns an email. Compare the stored evidence, which keeps the original, with what the model was sent, which is redacted. Notice the `recall_memory` call that brings back an earlier onboarding note. Then read `memory.py` and explain how recall balances term overlap against recency.
 
+## Lab 8 · A team that can disagree
+
+Run `team` with a budget-only question, then with one that spans budget and policy. Watch which specialists the router consults and read the verdict. Find a question where one specialist answers and another abstains, and explain why the platform keeps the dissent instead of voting.
+
 ## Architecture map
 
 | Concept | What to inspect |

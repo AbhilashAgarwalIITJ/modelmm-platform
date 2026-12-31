@@ -12,7 +12,7 @@ printf '%s\n' "$MODELMM_OPERATOR_TOKEN"
 python -m modelmm_platform.workbench
 ```
 
-Open http://127.0.0.1:8100. Enter the token, select **knowledge**, **review**, **screen-sufficient**, **screen-gap**, **agent**, **dataset** or **finetune**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
+Open http://127.0.0.1:8100. Enter the token, select **knowledge**, **review**, **screen-sufficient**, **screen-gap**, **agent**, **dataset**, **finetune** or **team**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
 
 The workbench accepts the bundled templates. Trusted extension authors can load a custom graph from disk through the CLI or embed the runtime in a service. Installing the package adds the `modelmm-graph` and `modelmm-workbench` commands.
 
@@ -34,6 +34,7 @@ flowchart TD
 | Checkpoint screening | [screening.py](modelmm_platform/screening.py), [screening_example.py](modelmm_platform/screening_example.py) | Versioned development-only scenario, cost reservations, shared-family comparison, decision policy and two generated exercises |
 | Fine-tuning lifecycle | [lifecycle.py](modelmm_platform/lifecycle.py) | Screening, data checks, recipe choice, training, development, one sealed evaluation and release review under one budget |
 | Dataset checks | [dataset.py](modelmm_platform/dataset.py) | Target validation, near-copy search, development leakage, behavior coverage and reviewed cleaning |
+| Multi-agent team | [team.py](modelmm_platform/team.py) | Trigger-based specialist selection, parallel scoped investigation, and a verdict that preserves disagreement |
 | Agent loop | [agent.py](modelmm_platform/agent.py), [agent_example.py](modelmm_platform/agent_example.py) | Model-chosen read tools, argument checks, evidence ids, limits and named stop reasons |
 | Memory and retrieval | [memory.py](modelmm_platform/memory.py), [redaction.py](modelmm_platform/redaction.py) | Namespaced working, episodic and semantic memory, overlap-and-recency recall, consolidation, bounded compression and identifier redaction |
 | Model routing | [models.py](modelmm_platform/models.py) | `Backend` contract, capability and cost routing, fallback, and an OpenAI-compatible tool-calling adapter |
@@ -114,6 +115,17 @@ The policy stops without a proposal in these cases:
 **Use your own checkpoints.** Call `screening_ledger(root).configure(project, scenario, actor, reason)` with the fields in `screening.FIELDS`. Then pass `tool_registry(root, evaluator=..., evaluator_version=...)` a function that follows the `development` [adapter contract](README.md#connect-your-tools). Change the version whenever the evaluator changes. Each checkpoint must return the same baseline tasks and cover every listed family. A scenario has no field for training or sealed families. List development families only, because the platform cannot tell what a family name refers to.
 
 **Continue in the governed runtime.** For a shortlisted checkpoint, set its identifier as `candidate` in a [fine-tuning scenario](MULTI_AGENT.md). It then repeats the development check before the single sealed evaluation. For a training proposal, leave `candidate` unset and record the required attestations. This handoff is manual, and the two runtimes keep separate budgets. To avoid both, use the `finetune` template, which continues in the same run.
+
+## Consult a team of agents
+
+The `team` template routes a question to the specialists it needs, runs them in parallel, and writes a verdict that keeps any disagreement. The bundled team has a budget specialist and a policy specialist, each with its own tools.
+
+```sh
+python -m modelmm_platform.graph_cli --directory team-demo start --template team
+python -m modelmm_platform.graph_cli --directory team-demo drain RUN_ID
+```
+
+Each specialist runs the same bounded agent loop over its own tool subset, so one cannot use another's tools. When specialists disagree, the verdict is marked `contested` and names the dissenters rather than forcing a consensus. Saving the report needs approval. Define your own team with `team.Board` and `team.Specialist`.
 
 ## Check training data
 
