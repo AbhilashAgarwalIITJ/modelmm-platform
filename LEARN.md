@@ -27,6 +27,10 @@ python -m modelmm_platform reference --approve-example --output learn-cpu
 
 The reference example trains and scores a small, supervised next-token model on generated ticket-routing tasks. It has no network downloads or GPU requirements. Inspect the dataset, baseline, validation report and trained weights in `learn-cpu/artifacts`. Open `learn-cpu/dashboard.html` and compare development and sealed results. Think about which changes would require new approval or fresh holdout families. The reference uses a tiny linear model and generated data, so its scores demonstrate the pipeline.
 
+## Lab 4 · Screen before training
+
+Start the [workbench](PLATFORM.md#quick-start) and run `screen-sufficient`, then `screen-gap`. Predict each decision from the `compare` evidence before you run `decide`. Next, start a new run, approve `compare`, set the budget to 0 and run the next node. Confirm that the step fails, that spending is unchanged and that no decision appears. The [screening guide](PLATFORM.md#screen-checkpoints-before-training) has the CLI equivalent.
+
 ## Architecture map
 
 | Concept | What to inspect |

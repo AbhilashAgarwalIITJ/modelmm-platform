@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from . import engine
 from .academy import LESSONS
 from .telemetry import trace
-from .workflows import DEFAULTS, TEMPLATES, tool_registry
+from .workflows import DEFAULTS, TEMPLATES, screening_ledger, tool_registry
 
 RUN_ID = re.compile(r"[a-f0-9]{32}\Z")
 MAX_REQUEST = 32768
@@ -30,6 +30,7 @@ class Runtime:
         self.directory.mkdir(parents=True, exist_ok=True)
         self.db = self.directory / "workflows.sqlite"
         self.registry = tool_registry(self.directory / "artifacts")
+        self.projects = screening_ledger(self.directory / "artifacts")
 
 
 def handler(runtime, operator, reader):
@@ -124,6 +125,16 @@ def handler(runtime, operator, reader):
                 self.send(200, {"lessons": LESSONS, "inputs": DEFAULTS,
                                 "graphs": TEMPLATES})
                 return
+            if fields[:3] == ["api", "v1", "projects"]:
+                if len(fields) == 5 and fields[4] == "budget" and method == "POST":
+                    data = self.payload()
+                    runtime.projects.set_budget(fields[3], data["budget"], role, data["reason"],
+                                                expected_revision=data["revision"])
+                elif len(fields) != 4 or method != "GET":
+                    self.send(404, {"error": "Unknown endpoint"})
+                    return
+                self.send(200, runtime.projects.report(fields[3]))
+                return
             root = ["api", "v1", "runs"]
             if fields == root and method == "POST":
                 data = self.payload()
@@ -181,16 +192,18 @@ small,dt,a{color:var(--accent)}dd{margin:0 0 12px}details{margin:10px 0;border-t
 <body><header><small>MODE LMM / WORKBENCH</small><h1>Agentic architecture in practice</h1>
 <label>Access token <input id="token" type="password" autocomplete="off"></label><button id="connect">Connect</button>
 <p id="notice" role="status"></p></header>
-<main class="grid"><section><label>Reference workflow <select id="template"><option>knowledge</option><option>review</option></select></label>
+<main class="grid"><section><label>Reference workflow <select id="template"></select></label>
 <h2 id="title">Concept explorer</h2><dl id="lesson"></dl></section>
 <section><h2>Execution</h2><label>Input JSON <textarea id="input" spellcheck="false"></textarea></label>
 <button id="start" disabled>Create run</button><button id="step" disabled>Run next node</button>
 <button id="refresh" disabled>Refresh trace</button><button id="cancel" disabled>Cancel pending work</button>
+<div id="budget" hidden><p id="resources"></p><label>New budget <input id="units" type="number" min="0"></label>
+<label>Reason <input id="why" maxlength="2000"></label><button id="revise">Revise budget</button></div>
 <p id="run"></p><div id="graph" class="graph"></div><div id="details"></div></section></main>
 <script nonce="NONCE">
 "use strict";
 const el=id=>document.getElementById(id);
-let token="", catalog=null, run=null, current=null, working=false;
+let token="", catalog=null, run=null, current=null, working=false, project=null;
 function item(parent,tag,value){const node=document.createElement(tag);node.textContent=value;parent.append(node);return node}
 async function api(path,payload){
   const headers={Authorization:"Bearer "+token};
@@ -212,6 +225,17 @@ async function act(task){
   working=true;controls();el("notice").textContent="";
   try{await task()}catch(error){el("notice").textContent=error.message}
   finally{working=false;controls()}
+}
+function resources(data){
+  project=data;el("budget").hidden=!data;
+  if(!data)return;
+  const money=data.resources;el("units").value=money.budget;
+  el("resources").textContent="Scenario revision "+data.revision+" · "+money.remaining+" of "+money.budget+
+    " units left · screening "+money.screening_cost+" · training "+money.training_cost;
+}
+async function loadProject(){
+  const name=catalog.inputs[el("template").value].project;
+  resources(name?await api("projects/"+name):null);
 }
 function lesson(){
   const key=el("template").value;
@@ -250,16 +274,20 @@ function draw(report){
   }
   const trace=item(details,"details","");trace.open=true;item(trace,"summary","Execution trace");
   for(const event of report.events)item(trace,"p",event.sequence+" · "+(event.node||"run")+" · "+event.event+
-    ("elapsed_ms" in event.meta?" · "+event.meta.elapsed_ms+" ms":""));
+    ("elapsed_ms" in event.meta?" · "+event.meta.elapsed_ms+" ms":"")+(event.meta.error?" · "+event.meta.error:""));
 }
 el("connect").onclick=()=>act(async()=>{
  token=el("token").value;
- catalog=await api("templates");el("token").value="";lesson();
+ catalog=await api("templates");el("token").value="";
+ el("template").replaceChildren();for(const name of Object.keys(catalog.inputs))item(el("template"),"option",name);
+ lesson();await loadProject();
 });
-el("template").onchange=()=>{if(catalog)lesson()};
+el("template").onchange=()=>act(async()=>{if(catalog){lesson();await loadProject()}});
+el("revise").onclick=()=>act(async()=>resources(await api("projects/"+project.project+"/budget",
+  {budget:Number(el("units").value),reason:el("why").value,revision:project.revision})));
 el("start").onclick=()=>act(async()=>draw(await api("runs",{template:el("template").value,input:JSON.parse(el("input").value)})));
-el("step").onclick=()=>act(async()=>draw(await api("runs/"+run+"/step",{})));
-el("refresh").onclick=()=>act(async()=>draw(await api("runs/"+run)));
+el("step").onclick=()=>act(async()=>{draw(await api("runs/"+run+"/step",{}));await loadProject()});
+el("refresh").onclick=()=>act(async()=>{draw(await api("runs/"+run));await loadProject()});
 el("cancel").onclick=()=>act(async()=>draw(await api("runs/"+run+"/cancel",{})));
 </script></body></html>""".replace("NONCE", nonce).replace("MODE LMM", "MODELMM")
 
