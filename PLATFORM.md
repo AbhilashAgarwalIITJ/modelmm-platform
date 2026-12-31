@@ -44,6 +44,7 @@ flowchart TD
 | Model provider | [providers.py](modelmm_platform/providers.py) | Existing fine-tuning specialists can receive bounded structured advice from an OpenAI-compatible endpoint. |
 | Evidence and policy | [service.py](modelmm_platform/service.py) | Fine-tuning evidence attestations, budget reservations, specialist advice and release review |
 | Observability | [telemetry.py](modelmm_platform/telemetry.py) | Correlated local events and offline OTLP JSON trace export |
+| Metrics and logging | [metrics.py](modelmm_platform/metrics.py) | Payload-free run metrics, latency percentiles, agent token and cost totals, and redacted JSON-lines logs |
 | Interfaces | [workbench.py](modelmm_platform/workbench.py), [graph_cli.py](modelmm_platform/graph_cli.py) | Scoped REST and interactive browser for example graphs, packaged CLI and importable Python runtime |
 
 Independent nodes can be claimed by different workers concurrently. Review and execution share a resolved request fingerprint. The registry must remain pinned for the run. A generation whose external effects are uncertain remains in flight until an operator reconciles it. Resources used by a tool remain the adapter operator's responsibility. Read tools may auto-retry only on explicit `Retryable` outcomes. Cancellation stops pending work and preserves actual results from already-running tools.
@@ -60,6 +61,14 @@ python -m modelmm_platform.graph_cli start --template knowledge
 python -m modelmm_platform.graph_cli drain RUN_ID
 python -m modelmm_platform.graph_cli trace RUN_ID > tool-trace.json
 ```
+
+Aggregate metrics across one or more runs without a running service:
+
+```sh
+python -m modelmm_platform.graph_cli --directory workbench-data metrics RUN_ID [RUN_ID ...]
+```
+
+The report holds node and tool counts, latency percentiles, agent token and cost totals, and an OTLP trace per run. It is derived from the persisted events, so it stores nothing new and excludes payloads. `metrics.Log` writes one redacted JSON object per line for a collector.
 
 For the review workflow, copy `request_digest` while the export is waiting for approval. Then run:
 
