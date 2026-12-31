@@ -20,6 +20,25 @@ python -m modelmm_platform --db review-demo/platform.sqlite serve
 
 The browser dashboard supports human reviews, approved tool execution and release decisions. The CLI adds configuration, evidence attestation, restoring an earlier configuration and crash recovery. Use separate database files for separate projects.
 
+## Reference project and separate worker
+
+```sh
+python -m modelmm_platform reference --interactive --output reference-run
+python -m modelmm_platform --db reference-run/platform.sqlite serve --review-only
+```
+
+In a second terminal in the repository root:
+
+```sh
+python -m modelmm_platform --db reference-run/platform.sqlite worker
+```
+
+Approve each action in the dashboard. The worker claims approved actions against the ledger, invokes registered adapters, and records their duration and outcome. Use `worker --once` for a single polling cycle or invoke it from your own scheduler. Use the same provider configuration on the UI and worker if you enable `--llm`. A worker crash can leave a reservation marked running. Inspect the external job before recording a resolution. A separate process enables a separate deployment boundary. The example itself runs both processes under the local operator's identity.
+
+The reference fits a tiny supervised next-token model on a CPU, creates content-addressed dataset and checkpoint artifacts, and evaluates baseline and candidate on distinct development and sealed task families with generated inputs. Use `reference --approve-example` to opt into scripted approvals for the bundled reference only. Review the release decision separately. The generous demonstration latency threshold accommodates noisy local timings. For a real workload, provide your own data, immutable artifacts, independently controlled holdout and latency protocol.
+
+Run `python -m modelmm_platform benchmark` to grade decision traces and side effects across six cases. The [learning labs](LEARN.md) show the concepts and sources behind the implementation.
+
 ## How the agents work
 
 ```mermaid
