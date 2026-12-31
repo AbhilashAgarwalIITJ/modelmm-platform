@@ -70,4 +70,18 @@ LESSONS = {
         "exercise": "Register a third read tool, add a question that needs it to agent_eval.py and compare the tool calls.",
         "source": "modelmm_platform/agent.py",
     },
+    "dataset": {
+        "title": "Check training data before training",
+        "concept": "Deterministic data tools, fan-out checks and a reviewed cleaning step",
+        "why": "Copies and leaked examples inflate scores, and missing behaviors leave gaps that more epochs cannot fix.",
+        "when": "Run before every training proposal and whenever the training source changes.",
+        "avoid": "Word overlap misses paraphrases and translations. Add semantic review where those are likely.",
+        "io": "Input is a dataset name. Output is a profile, a removal list with reasons, a readiness result and a cleaned copy.",
+        "failure": "Keep tickets-flawed. Cleaning removes five rows, but the result stays not ready because labels conflict and a behavior is missing.",
+        "production": "Record data rights and provenance outside this check. Let the sealed evaluator test overlap with sealed data on its own side.",
+        "question": "Your fine-tuned model scores 98%. Which data problems could make that number wrong?",
+        "answer": "Check overlap by family and by prompt, near copies across splits, conflicting labels and behaviors that the evaluation never covers.",
+        "exercise": "Switch to tickets-clean and compare. Then lower the similarity threshold and find the first false positive.",
+        "source": "modelmm_platform/dataset.py",
+    },
 }

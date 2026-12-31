@@ -12,9 +12,9 @@ printf '%s\n' "$MODELMM_OPERATOR_TOKEN"
 python -m modelmm_platform.workbench
 ```
 
-Open http://127.0.0.1:8100. Enter the token, select **knowledge**, **review**, **screen-sufficient**, **screen-gap** or **agent**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
+Open http://127.0.0.1:8100. Enter the token, select **knowledge**, **review**, **screen-sufficient**, **screen-gap**, **agent** or **dataset**, create a run and advance one node at a time. Inspect the dependency diagram, source links, inputs, outputs and decision trace. Review export before running it. A reader token, if configured via `MODELMM_READER_TOKEN`, can inspect runs but cannot start, advance, approve or cancel them.
 
-The workbench accepts the five bundled templates. Trusted extension authors can load a custom graph from disk through the CLI or embed the runtime in a service. Installing the package adds the `modelmm-graph` and `modelmm-workbench` commands.
+The workbench accepts the bundled templates. Trusted extension authors can load a custom graph from disk through the CLI or embed the runtime in a service. Installing the package adds the `modelmm-graph` and `modelmm-workbench` commands.
 
 ## Architecture
 
@@ -32,6 +32,7 @@ flowchart TD
 | Graph and execution | [engine.py](modelmm_platform/engine.py) | Trusted manifest, typed arguments, ordered dependencies, typed conditional edges, terminal state and transactional claims |
 | Domain tools | [workflows.py](modelmm_platform/workflows.py) | Versioned `Tool` entries with input/output types, effect classification and callable handlers |
 | Checkpoint screening | [screening.py](modelmm_platform/screening.py), [screening_example.py](modelmm_platform/screening_example.py) | Versioned development-only scenario, cost reservations, shared-family comparison, decision policy and two generated exercises |
+| Dataset checks | [dataset.py](modelmm_platform/dataset.py) | Target validation, near-copy search, development leakage, behavior coverage and reviewed cleaning |
 | Agent loop | [agent.py](modelmm_platform/agent.py), [agent_example.py](modelmm_platform/agent_example.py) | Model-chosen read tools, argument checks, evidence ids, limits and named stop reasons |
 | Model routing | [models.py](modelmm_platform/models.py) | `Backend` contract, capability and cost routing, fallback, and an OpenAI-compatible tool-calling adapter |
 | Retrieval | [knowledge.py](modelmm_platform/knowledge.py) | `Knowledge.search` contract and namespace-scoped SQLite lexical retrieval, with optional one-hop linked evidence |
@@ -111,6 +112,19 @@ The policy stops without a proposal in these cases:
 **Use your own checkpoints.** Call `screening_ledger(root).configure(project, scenario, actor, reason)` with the fields in `screening.FIELDS`. Then pass `tool_registry(root, evaluator=..., evaluator_version=...)` a function that follows the `development` [adapter contract](README.md#connect-your-tools). Change the version whenever the evaluator changes. Each checkpoint must return the same baseline tasks and cover every listed family. A scenario has no field for training or sealed families. List development families only, because the platform cannot tell what a family name refers to.
 
 **Continue in the governed runtime.** For a shortlisted checkpoint, set its identifier as `candidate` in a [fine-tuning scenario](MULTI_AGENT.md). It then repeats the development check before the single sealed evaluation. For a training proposal, leave `candidate` unset and record the required attestations. This handoff is manual, and the two runtimes keep separate budgets.
+
+## Check training data
+
+The `dataset` template profiles a training set, runs the copy and leakage checks as independent steps, and reports whether the data is ready. Saving the cleaned copy needs approval. The bundled `tickets-flawed` set has planted defects, and `tickets-clean` has none.
+
+```sh
+python -m modelmm_platform.graph_cli --directory data-demo start --template dataset
+python -m modelmm_platform.graph_cli --directory data-demo drain RUN_ID
+```
+
+To check your own data, pass `tool_registry(root, datasets=load)`. The function takes a dataset name and returns `train` and `development` rows plus the allowed `targets`. Rows need the fields in `dataset.FIELDS`. The run stops if the data changes after it was profiled.
+
+Similarity uses overlapping three-word sequences, so it finds copies and small edits but not paraphrases. The checks never see sealed data. Overlap between training and sealed data must be tested by the sealed evaluator.
 
 ## Run a bounded agent
 
