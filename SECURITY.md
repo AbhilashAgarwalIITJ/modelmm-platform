@@ -29,6 +29,6 @@ docker run --rm -p 127.0.0.1:8100:8100 -e MODELMM_OPERATOR_TOKEN \
   -v modelmm-data:/data modelmm-workbench
 ```
 
-For a private pilot put the workbench behind an authenticated reverse proxy with TLS, request limits and restricted network ingress. Keep tokens in a secret store, mount workspaces separately, back up SQLite using its backup API, and rehearse restoration. The Docker example covers the workbench and standard-library tools. Real model services, trainer environments and separate deployment credentials remain operator integrations.
+For a private pilot put the workbench behind an authenticated reverse proxy with TLS, request limits and restricted network ingress. Keep tokens in a secret store, mount workspaces separately, back up SQLite using its backup API, and rehearse restoration. The Docker example covers the workbench and standard-library tools. Its entrypoint is smoke-tested locally; the image build is not run in this project. Metrics and logs exclude payloads and are redacted. Real model services, trainer environments and separate deployment credentials remain operator integrations.
 
 Report suspected vulnerabilities privately to the repository owner. Do not include secrets or sensitive project data in a public issue.

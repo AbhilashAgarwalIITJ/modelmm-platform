@@ -7,7 +7,7 @@
 | 3 · Core | Typed tools, declarative dependency graph, persistent runs, approval, retry, cancellation, audit and recovery. | Implemented and tested locally |
 | 4 · Examples | Preserve real CPU and synthetic fine-tuning. Exercise new core with knowledge and review flows. | Two new domains verified. Checkpoint screening, the first flagship stage, now runs on the engine. |
 | 5 · Learning | Side-by-side concept and run views, graph, inspectable outputs, interview prompts and exercises. | Five live workbench labs plus existing fine-tuning labs |
-| 6 · Hardening | Token-scoped REST, local trace export, namespace isolation and concurrent claims. Docker template and production boundary docs. | Tested locally. Docker and hosted deployment unqualified. |
+| 6 · Hardening | Token-scoped REST, local trace export, namespace isolation, concurrent claims, run metrics and redacted logs. Docker template and production boundary docs. | Tested locally. The container entrypoint is smoke-tested; the image build and hosted deployment are not run here. |
 | 7 · Review | Assess architecture, learning, adoption and security against the release scope. | See review below |
 | 8 · Checkpoint screening | Compare existing checkpoints on shared development families before proposing training. Record evidence, resource estimate and reason. | Implemented and tested locally on generated data. See below. |
 | 9 · Agent loop | Model-chosen read tools with routing, fallback, token and cost budgets, grounded termination and an evaluation set. | Implemented and tested offline with scripted models and a local HTTP endpoint. No live model qualified. |
@@ -16,6 +16,7 @@
 | 12 · Memory and privacy | Namespaced working, episodic and semantic memory, overlap-and-recency recall, consolidation, compression, and identifier redaction wired into the agent. | Implemented and tested locally. Redaction is pattern-based. |
 | 13 · Multi-agent team | Trigger-based specialist selection, parallel scoped investigation and disagreement-preserving verdicts over the agent loop. | Implemented and tested locally with scripted models. |
 | 14 · Judging and grounding | Answer grounding in cited evidence, judge calibration against labels, threshold selection and disagreement reporting. | Implemented and tested locally. Grounding is word overlap; the judge is rule-based. |
+| 15 · Metrics and logging | Payload-free run metrics, latency percentiles, agent cost totals and redacted JSON-lines logs. Container entrypoint smoke-tested. | Implemented and tested locally. The image build is not run in this environment. |
 
 ## Agent loop increment
 
