@@ -15,6 +15,7 @@
 | 11 · Lifecycle on the engine | Screening, data checks, recipe choice, training, development, one sealed evaluation and release review in one run. | Implemented and tested. Results match the original runtime on the CPU reference. No GPU trainer tested. |
 | 12 · Memory and privacy | Namespaced working, episodic and semantic memory, overlap-and-recency recall, consolidation, compression, and identifier redaction wired into the agent. | Implemented and tested locally. Redaction is pattern-based. |
 | 13 · Multi-agent team | Trigger-based specialist selection, parallel scoped investigation and disagreement-preserving verdicts over the agent loop. | Implemented and tested locally with scripted models. |
+| 14 · Judging and grounding | Answer grounding in cited evidence, judge calibration against labels, threshold selection and disagreement reporting. | Implemented and tested locally. Grounding is word overlap; the judge is rule-based. |
 
 ## Agent loop increment
 
